@@ -103,5 +103,5 @@ itokatsu, and contributors. Lapis Chinese retains the upstream GPL-3.0 license;
 see [`LICENSE`](LICENSE). The Pleco tone-to-color mapping is documented in
 [Pleco's official manual](https://android.pleco.com/manual/240/dict.html#tone-colors).
 Simplified/Traditional conversion uses
-[`opencc-js` 1.4.1](https://github.com/nk2028/opencc-js), distributed under its
-MIT and third-party licenses in `vendor/opencc-js-1.4.1/`.
+[`opencc-js` 1.4.2](https://github.com/nk2028/opencc-js), distributed under its
+MIT and third-party licenses in `vendor/opencc-js-1.4.2/`.

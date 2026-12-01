@@ -1,7 +1,20 @@
 # User settings
 
-Edit these variables near the top of `src/styling.css`, then rebuild the APKG.
+Edit these variables near the top of `src/styling.css` (or directly in Anki's **Cards… → Styling** editor).
 Quoted values are required because the template reads them through JavaScript.
+
+## `theme`
+
+Selects the color palette for card surfaces, text, links, and tone colors.
+
+- `"default"` (default) — classic Lapis Chinese light/dark palette with Pleco tone colors
+- `"catppuccin"` — adaptive Catppuccin (**Latte** in light mode, **Mocha** in night mode)
+- `"catppuccin-latte"` — Catppuccin Latte (pastel light)
+- `"catppuccin-frappe"` — Catppuccin Frappé (subdued medium-dark; `"catppuccin-frappé"` also accepted)
+- `"catppuccin-macchiato"` — Catppuccin Macchiato (rich dark)
+- `"catppuccin-mocha"` — Catppuccin Mocha (deep dark)
+- `"catppuccin-frappe-auto"` — adaptive Catppuccin (**Latte** in light mode, **Frappé** in night mode)
+- `"catppuccin-macchiato-auto"` — adaptive Catppuccin (**Latte** in light mode, **Macchiato** in night mode)
 
 ## `main-picture-position`
 
@@ -49,6 +62,24 @@ Images are blurred when the note has an `NSFW`, `nsfw`, or `Nsfw` tag.
 - `"off"` (default)
 - `"on"` — draws separators between dictionary entries
 
+## `tone-coloring`
+
+- `"on"` (default) — colors vocabulary, reading syllables, and matching bold sentence words by tone
+- `"off"` — disables automatic tone coloring
+
+## `script-variants`
+
+- `"on"` (default) — displays the Simplified/Traditional counterpart row below the expression
+- `"off"` — hides the counterpart row
+
+## `default-script`
+
+Controls the language/glyph variant used for Chinese text on the front and back of cards.
+
+- `"auto"` (default) — detects Simplified (`zh-Hans`) or Traditional (`zh-Hant`) automatically
+- `"zh-Hans"` — forces Simplified glyphs
+- `"zh-Hant"` — forces Traditional glyphs
+
 ## `jitendex-format`
 
 Retained from upstream Lapis for compatible structured glossary data. Use `"full"`
@@ -84,6 +115,8 @@ extensions are unsupported.
 `--pc-back-variant-font-size` and `--mobile-back-variant-font-size` control the
 smaller Simplified/Traditional counterpart shown below the expression.
 
-`--font-serif` is the Simplified Chinese serif stack. `--font-serif-hant` is the
-Traditional Chinese serif stack used when the primary expression or counterpart
-has `lang="zh-Hant"`.
+`--font-serif` is the Simplified Chinese serif stack and `--font-sans` is the
+Simplified Chinese sans-serif stack used for definitions and UI.
+`--font-serif-hant` and `--font-sans-hant` are the corresponding Traditional
+Chinese stacks used when the primary expression or counterpart has
+`lang="zh-Hant"`.

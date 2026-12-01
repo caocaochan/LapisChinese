@@ -21,11 +21,15 @@ const backSource = inlineScript(backTemplate);
 
 async function launchBrowser() {
     let lastError;
-    for (const options of [
+    const candidates = [
+        ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+            ? [{headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}]
+            : []),
         {headless: true},
         {channel: "chrome", headless: true},
         {channel: "msedge", headless: true},
-    ]) {
+    ];
+    for (const options of candidates) {
         try {
             return await chromium.launch(options);
         } catch (error) {
@@ -201,6 +205,159 @@ test("keeps Click-card content literal and replaces the persistent key listener"
             'sound` ${literal} "quote"',
         ]);
         assert.deepEqual(backResult.tags, ["tag`one", "tag${literal}", 'tag"three']);
+        assert.deepEqual(pageErrors, []);
+    } finally {
+        await browser.close();
+    }
+});
+
+
+test("relocates single-copy fields, hides duplicate dicts without style tags, and prevents lightbox close races", async () => {
+    const browser = await launchBrowser();
+    try {
+        const css = readFileSync(new URL("../src/styling.css", import.meta.url), "utf8");
+        const page = await browser.newPage();
+        const pageErrors = [];
+        page.on("pageerror", error => pageErrors.push(error.message));
+
+        await page.setContent(`
+            <style>
+                ${css}
+                :root {
+                    --main-picture-position: "alt";
+                    --sentence-position: "below";
+                    --audio-buttons: "alt";
+                }
+            </style>
+            <div class="card"><div id="qa"></div></div>
+        `);
+
+        const result = await page.evaluate(source => {
+            const qa = document.getElementById("qa");
+            const svgDataUrl = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='60'%3E%3C/svg%3E";
+            qa.innerHTML = `
+                <div id="lapis" lang="zh-Hans">
+                    <header><div class="top-container"><span class="freq-dropdown"><svg width="15" height="15"></svg><div class="freq-list-container">HSK 1, &lt;b&gt;Raw&lt;/b&gt;</div></span></div></header>
+                    <main>
+                        <div class="def-header">
+                            <div class="dh-vocab">
+                                <div class="vocab">中国</div>
+                                <div class="script-variants" hidden></div>
+                                <div class="info"><div class="reading">zhōng guó</div><div class="audio-buttons"></div></div>
+                            </div>
+                            <div class="dh-image"><div class="image tappable"><img id="pic" src="${svgDataUrl}"></div></div>
+                        </div>
+                        <div class="sentence"><div class="image-alt tappable"></div>我住在<b>中国</b>。<div class="audio-buttons-alt"></div></div>
+                        <div class="def-info">First Definition 1/?</div>
+                        <div class="main-def">
+                            <div class="edge tappable" id="edge-prev"></div>
+                            <div class="edge tappable" id="edge-next"></div>
+                            <div class="definition">
+                                <div id="primary" data-display-name="Primary Definition">
+                                    <div class="yomitan-glossary"><ol><li data-dictionary="CC-CEDICT">China</li></ol></div>
+                                </div>
+                                <div id="glossaries" data-display-name="Glossaries">
+                                    <div class="yomitan-glossary"><ol>
+                                        <li data-dictionary="CC-CEDICT">China</li>
+                                        <li data-dictionary="OtherDict">Middle Kingdom</li>
+                                    </ol></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="sentence-alt"><div class="image-alt tappable"></div><div class="audio-buttons-alt"></div></div>
+                        <div class="modal-bg tappable"><div class="img-popup"></div></div>
+                    </main>
+                </div>
+                <div id="audio-button-source" hidden><button>play</button></div>
+            `;
+            globalThis.__lapisChineseState = {openCC: {Converter: () => value => value}};
+            const script = document.createElement("script");
+            script.textContent = source;
+            qa.appendChild(script);
+
+            return {
+                sentenceAltText: document.querySelector(".sentence-alt")?.textContent.trim(),
+                sentenceHasBold: Boolean(document.querySelector(".sentence b")),
+                sentenceAltToneSpans: document.querySelectorAll(".sentence-alt b [class^='tone-']").length,
+                pictureMovedToAlt: Boolean(document.querySelector(".sentence-alt .image-alt #pic")),
+                pictureRemovedFromHeader: !document.querySelector(".dh-image #pic"),
+                audioButtonCount: document.querySelectorAll(".audio-buttons button, .audio-buttons-alt button").length,
+                activeAudioInSentenceAlt: document.querySelectorAll(".sentence-alt .audio-buttons-alt button").length,
+                injectedStyleTag: Boolean(document.querySelector("style#hide-main-def")),
+                duplicateDictRemoved: !document.querySelector('#glossaries li[data-dictionary="CC-CEDICT"]'),
+                remainingGlossaryDicts: Array.from(
+                    document.querySelectorAll("#glossaries li[data-dictionary]"),
+                    li => li.dataset.dictionary,
+                ),
+                freqItems: Array.from(document.querySelectorAll(".freq-list-container li"), li => li.textContent),
+                freqHasBoldElement: Boolean(document.querySelector(".freq-list-container b")),
+            };
+        }, backSource);
+
+        assert.match(result.sentenceAltText, /我住在中国。/);
+        assert.equal(result.sentenceHasBold, false);
+        assert.equal(result.sentenceAltToneSpans, 2);
+        assert.equal(result.pictureMovedToAlt, true);
+        assert.equal(result.pictureRemovedFromHeader, true);
+        assert.equal(result.audioButtonCount, 1);
+        assert.equal(result.activeAudioInSentenceAlt, 1);
+        assert.equal(result.injectedStyleTag, false);
+        assert.equal(result.duplicateDictRemoved, true);
+        assert.deepEqual(result.remainingGlossaryDicts, ["OtherDict"]);
+        assert.deepEqual(result.freqItems, ["HSK 1", "<b>Raw</b>"]);
+        assert.equal(result.freqHasBoldElement, false);
+
+        // Frequency dropdown toggles on click and closes on outside click.
+        await page.click(".freq-dropdown");
+        assert.equal(await page.evaluate(() => document.querySelector(".freq-dropdown").classList.contains("open")), true);
+        await page.click(".vocab");
+        assert.equal(await page.evaluate(() => document.querySelector(".freq-dropdown").classList.contains("open")), false);
+
+        // Open lightbox, close it, and immediately reopen within 300ms to verify close timer is cleared.
+        await page.click("#pic");
+        await page.waitForFunction(() => document.querySelector(".modal-bg")?.classList.contains("active"));
+        await page.click(".modal-bg");
+        await page.click("#pic");
+        await page.waitForTimeout(400);
+        const modalStillOpen = await page.evaluate(() => ({
+            active: document.querySelector(".modal-bg")?.classList.contains("active"),
+            hasImg: Boolean(document.querySelector(".img-popup img")),
+        }));
+        assert.equal(modalStillOpen.active, true);
+        assert.equal(modalStillOpen.hasImg, true);
+
+        // Pressing Escape closes the lightbox; modified ArrowRight does not cycle definitions.
+        await page.keyboard.press("Escape");
+        assert.equal(await page.evaluate(() => document.querySelector(".modal-bg").classList.contains("active")), false);
+        const indexBefore = await page.evaluate(() => document.head.dataset.defIndex);
+        await page.keyboard.press("Control+ArrowRight");
+        assert.equal(await page.evaluate(() => document.head.dataset.defIndex), indexBefore);
+
+        // Empty Click card stays non-interactive and does not blank out; Audio card masks <strong> and sets data-masked.
+        await renderClickCard(page, "无句子", "   ");
+        await page.click("#click");
+        await page.keyboard.press("c");
+        const emptyClick = await page.evaluate(() => ({
+            text: document.getElementById("click").textContent.trim(),
+            interactive: document.getElementById("click").dataset.interactive ?? null,
+        }));
+        assert.equal(emptyClick.text, "无句子");
+        assert.equal(emptyClick.interactive, null);
+
+        const audioCheck = await page.evaluate(source => {
+            const qa = document.getElementById("qa");
+            qa.innerHTML = '<div id="lapis"><div id="audio"><div class="front-sentence">我住在<strong>中国</strong>和<b>北京</b>。</div></div></div>';
+            const script = document.createElement("script");
+            script.textContent = source;
+            qa.appendChild(script);
+            return {
+                masked: document.getElementById("audio").dataset.masked,
+                text: document.querySelector("#audio .front-sentence").textContent,
+            };
+        }, frontSource);
+        assert.equal(audioCheck.masked, "true");
+        assert.equal(audioCheck.text, "我住在[...]和[...]。");
+
         assert.deepEqual(pageErrors, []);
     } finally {
         await browser.close();

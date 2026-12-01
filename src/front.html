@@ -1,40 +1,40 @@
-<div id="lapis">
+<div id="lapis" lang="zh-Hans">
     <!---------- Header ------------->
     <header style="visibility: hidden"></header>
 
-    <main lang="zh-Hans" style="width: 100%;">
+    <main style="width: 100%;">
     <!--------- Vocab card ---------->
     {{^IsSentenceCard}} {{^IsWordAndSentenceCard}} {{^IsClickCard}}
     {{^IsAudioCard}}
-    <div lang="zh-Hans" class="front-vocab">{{Expression}}</div>
+    <div class="front-vocab">{{Expression}}</div>
     {{/IsAudioCard}} {{/IsClickCard}} {{/IsWordAndSentenceCard}}
     {{/IsSentenceCard}}
 
     <!------- Sentence card --------->
     {{#IsSentenceCard}}
-    <div lang="zh-Hans" class="front-sentence">{{Sentence}}</div>
+    <div class="front-sentence">{{Sentence}}</div>
     {{/IsSentenceCard}}
 
     <!--------- Word And Sentence card ----------->
     {{#IsWordAndSentenceCard}}
-    <div lang="zh-Hans" class="front-vocab">{{Expression}}</div>
-    <div lang="zh-Hans" id="hint">{{Sentence}}</div>
+    <div class="front-vocab">{{Expression}}</div>
+    <div class="hint">{{Sentence}}</div>
     {{/IsWordAndSentenceCard}}
 
     <!-------- Click card ----------->
     {{#IsClickCard}}
     <div id="click" class="tappable">
-        <div lang="zh-Hans" class="front-vocab">{{Expression}}</div>
+        <div class="front-vocab">{{Expression}}</div>
     </div>
     <template id="click-sentence-template">
-        <div lang="zh-Hans" class="front-sentence">{{Sentence}}</div>
+        <div class="front-sentence">{{Sentence}}</div>
     </template>
     {{/IsClickCard}}
 
     <!-------- Audio card ----------->
     {{#IsAudioCard}}
     <div id="audio">
-        <div lang="zh-Hans" class="front-sentence">{{Sentence}}</div>
+        <div class="front-sentence">{{Sentence}}</div>
         <div>
         {{#SentenceAudio}}{{SentenceAudio}}{{/SentenceAudio}}
         {{^SentenceAudio}}{{ExpressionAudio}}{{/SentenceAudio}}
@@ -44,7 +44,7 @@
 
     <!-- Hint -->
     {{#Hint}}
-    <div id="hint">{{Hint}}</div>
+    <div class="hint">{{Hint}}</div>
     {{/Hint}}
     </main>
 </div>
@@ -58,10 +58,29 @@
       document.removeEventListener("keydown", state.clickKeyHandler);
       state.clickKeyHandler = null;
     }
+    if (state.lightboxKeyHandler) {
+      document.removeEventListener("keydown", state.lightboxKeyHandler);
+      state.lightboxKeyHandler = null;
+    }
+    if (state.freqOutsideClickHandler) {
+      document.removeEventListener("click", state.freqOutsideClickHandler);
+      state.freqOutsideClickHandler = null;
+    }
+    if (state.dhResizeObserver) {
+      state.dhResizeObserver.disconnect();
+      state.dhResizeObserver = null;
+    }
 
+    const lapis = document.getElementById("lapis");
     const clickElement = document.getElementById("click");
     const sentenceTemplate = document.getElementById("click-sentence-template");
-    if (clickElement && sentenceTemplate) {
+    const hasClickSentence = Boolean(
+      sentenceTemplate && (
+        sentenceTemplate.content.textContent.trim().length > 0
+        || sentenceTemplate.content.querySelector("img")
+      )
+    );
+    if (clickElement && hasClickSentence) {
       const expressionTemplate = document.createDocumentFragment();
       for (const child of clickElement.childNodes) {
         expressionTemplate.appendChild(child.cloneNode(true));
@@ -74,9 +93,20 @@
           : sentenceTemplate.content.cloneNode(true);
         clickElement.replaceChildren(content);
         showingSentence = !showingSentence;
+        clickElement.setAttribute("aria-pressed", String(showingSentence));
       };
 
+      clickElement.dataset.interactive = "true";
+      clickElement.setAttribute("role", "button");
+      clickElement.tabIndex = 0;
+      clickElement.setAttribute("aria-pressed", "false");
       clickElement.addEventListener("click", toggleContent);
+      clickElement.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          toggleContent();
+        }
+      });
       state.clickKeyHandler = (event) => {
         if (
           event.repeat
@@ -92,8 +122,112 @@
 
     const audioElement = document.getElementById("audio");
     if (audioElement) {
-      for (const targetWord of audioElement.querySelectorAll("b")) {
-        targetWord.innerText = "[...]";
+      for (const targetWord of audioElement.querySelectorAll("b, strong")) {
+        targetWord.textContent = "[...]";
+      }
+      audioElement.dataset.masked = "true";
+    }
+
+    const rootStyles = getComputedStyle(document.documentElement);
+    const readOption = (name) => rootStyles
+      .getPropertyValue(name)
+      .replace(/^['"]|['"]$/g, "")
+      .trim()
+      .toLowerCase();
+    const theme = (readOption("--theme") || "default")
+      .normalize("NFD")
+      .replace(/\p{Mark}/gu, "");
+    const defaultScript = readOption("--default-script");
+    const scriptVariantsSetting = readOption("--script-variants");
+
+    document.documentElement.dataset.theme = theme;
+    if (lapis) {
+      lapis.setAttribute("data-theme", theme);
+      if (defaultScript === "zh-hant") lapis.lang = "zh-Hant";
+      else if (defaultScript === "zh-hans") lapis.lang = "zh-Hans";
+    }
+
+    const isAutoScript = !defaultScript || defaultScript === "auto";
+    const applyFrontScript = (converters) => {
+      if (!isAutoScript || !converters || !lapis?.isConnected || document.getElementById("lapis") !== lapis) {
+        return;
+      }
+      const sampleEl = lapis.querySelector(".front-vocab") || lapis.querySelector(".front-sentence");
+      const sample = sampleEl?.textContent.trim();
+      if (!sample) return;
+      try {
+        const traditional = converters.toTraditional(sample);
+        const simplified = converters.toSimplified(sample);
+        if (sample === traditional && sample !== simplified) {
+          lapis.lang = "zh-Hant";
+        } else if (sample === simplified && sample !== traditional) {
+          lapis.lang = "zh-Hans";
+        }
+      } catch {
+        // Ignore detection failures on the front card.
+      }
+    };
+
+    const needsOpenCC = scriptVariantsSetting !== "off" || isAutoScript;
+    const validOpenCC = (openCC) => Boolean(openCC && typeof openCC.Converter === "function");
+    const warmOpenCCConverters = (openCC) => {
+      if (!validOpenCC(openCC)) return;
+      if (state.openCCConverters?.openCC === openCC) {
+        applyFrontScript(state.openCCConverters);
+        return;
+      }
+      const warm = () => {
+        if (state.openCCConverters?.openCC !== openCC) {
+          try {
+            state.openCCConverters = {
+              openCC,
+              toTraditional: openCC.Converter({from: "cn", to: "tw"}),
+              toSimplified: openCC.Converter({from: "tw", to: "cn"}),
+            };
+          } catch {
+            // The back template reports conversion errors if initialization fails.
+            return;
+          }
+        }
+        applyFrontScript(state.openCCConverters);
+      };
+      if (typeof requestIdleCallback === "function") {
+        requestIdleCallback(warm, {timeout: 1000});
+      } else {
+        setTimeout(warm, 0);
+      }
+    };
+
+    if (needsOpenCC) {
+      const existingOpenCC = validOpenCC(state.openCC)
+        ? state.openCC
+        : (validOpenCC(globalThis.OpenCC) ? (state.openCC = globalThis.OpenCC) : null);
+      if (existingOpenCC) {
+        warmOpenCCConverters(existingOpenCC);
+      } else if (!state.openCCPromise && !/^about:/i.test(document.baseURI || "")) {
+        const script = document.createElement("script");
+        script.src = "_lapis_opencc.js";
+        script.async = true;
+
+        state.openCCPromise = new Promise((resolve, reject) => {
+          script.addEventListener("load", () => {
+            if (!validOpenCC(globalThis.OpenCC)) {
+              reject(new Error("The OpenCC media script did not expose a converter."));
+              return;
+            }
+            state.openCC = globalThis.OpenCC;
+            warmOpenCCConverters(state.openCC);
+            resolve(state.openCC);
+          }, {once: true});
+          script.addEventListener("error", () => {
+            reject(new Error("The OpenCC media script could not be loaded."));
+          }, {once: true});
+          document.head.appendChild(script);
+        }).catch(() => {
+          script.remove();
+          state.openCCPromise = null;
+          return null;
+        });
       }
     }
   })();

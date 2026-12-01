@@ -16,7 +16,7 @@ import genanki
 ROOT = Path(__file__).resolve().parents[1]
 BUILD_SCRIPT = ROOT / "scripts" / "build_apkg.py"
 OPENCC_MEDIA_NAME = "_lapis_opencc.js"
-OPENCC_VENDOR = ROOT / "vendor" / "opencc-js-1.4.1" / OPENCC_MEDIA_NAME
+OPENCC_VENDOR = ROOT / "vendor" / "opencc-js-1.4.2" / OPENCC_MEDIA_NAME
 EXPECTED_FIELDS = [
     "Expression",
     "ExpressionReading",

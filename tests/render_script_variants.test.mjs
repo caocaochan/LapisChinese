@@ -6,9 +6,13 @@ import {chromium} from "playwright";
 
 
 const css = readFileSync(new URL("../src/styling.css", import.meta.url), "utf8");
+const frontTemplate = readFileSync(new URL("../src/front.html", import.meta.url), "utf8");
 const backTemplate = readFileSync(new URL("../src/back.html", import.meta.url), "utf8");
+const frontScriptStart = frontTemplate.indexOf("<script>");
+const frontScriptEnd = frontTemplate.indexOf("</script>", frontScriptStart);
+const frontScriptSource = frontTemplate.slice(frontScriptStart + "<script>".length, frontScriptEnd);
 const openCCPath = fileURLToPath(
-    new URL("../vendor/opencc-js-1.4.1/_lapis_opencc.js", import.meta.url),
+    new URL("../vendor/opencc-js-1.4.2/_lapis_opencc.js", import.meta.url),
 );
 const openCCSource = readFileSync(openCCPath, "utf8");
 const instrumentedOpenCCSource = `
@@ -147,11 +151,15 @@ async function renderCard(page, {
 
 async function launchBrowser() {
     let lastError;
-    for (const options of [
+    const candidates = [
+        ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+            ? [{headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}]
+            : []),
         {headless: true},
         {channel: "chrome", headless: true},
         {channel: "msedge", headless: true},
-    ]) {
+    ];
+    for (const options of candidates) {
         try {
             return await chromium.launch(options);
         } catch (error) {
@@ -180,7 +188,7 @@ test("renders labeled variants, language-aware fonts, and graceful fallback", as
         assert.deepEqual(simplified.variants, ["中國"]);
         assert.deepEqual(simplified.variantLanguages, ["zh-Hant"]);
         assert.match(simplified.variantFont, /Noto Serif CJK TC/);
-        assert.equal(simplified.variantSize, "26px");
+        assert.equal(simplified.variantSize, "22px");
         assert.equal(simplified.variantColor, "rgba(0, 0, 0, 0.6)");
         assert.ok(Math.abs(simplified.variantOpticalOffsetRatio - 0.1) < 0.02);
         assert.equal(simplified.primaryToneSpans, 2);
@@ -199,8 +207,8 @@ test("renders labeled variants, language-aware fonts, and graceful fallback", as
         assert.deepEqual(traditional.variants, ["中国"]);
         assert.deepEqual(traditional.variantLanguages, ["zh-Hans"]);
         assert.match(traditional.primaryFont, /Noto Serif CJK TC/);
-        assert.equal(traditional.variantSize, "18px");
-        assert.equal(traditional.variantColor, "rgba(255, 255, 255, 0.3)");
+        assert.equal(traditional.variantSize, "16px");
+        assert.equal(traditional.variantColor, "rgba(255, 255, 255, 0.58)");
         assert.ok(Math.abs(traditional.variantOpticalOffsetRatio - 0.1) < 0.02);
         assert.equal(traditional.primaryToneSpans, 2);
         assert.equal(traditional.variantToneSpans, 0);
@@ -309,6 +317,336 @@ test("retries OpenCC after a load failure and leaves the failed card usable", as
             warnings.filter(message => message.includes("could not load character conversion data")).length,
             1,
         );
+    } finally {
+        await browser.close();
+    }
+});
+
+
+test("preloads and warms OpenCC on the front so the back renders variants synchronously", async () => {
+    const browser = await launchBrowser();
+    try {
+        const page = await browser.newPage();
+        let scriptRequests = 0;
+        await page.route("https://lapis.test/_lapis_opencc.js", async route => {
+            scriptRequests += 1;
+            await route.fulfill({
+                body: instrumentedOpenCCSource,
+                contentType: "text/javascript; charset=utf-8",
+            });
+        });
+        await setPersistentPageContent(page);
+
+        await page.evaluate(source => {
+            const qa = document.getElementById("qa");
+            qa.innerHTML = '<div id="lapis"><main><div class="front-vocab">中国</div></main></div>';
+            const script = document.createElement("script");
+            script.textContent = source;
+            qa.appendChild(script);
+        }, frontScriptSource);
+
+        await page.waitForFunction(() => Boolean(globalThis.__lapisChineseState?.openCCConverters));
+
+        const syncVariant = await page.evaluate(source => {
+            const qa = document.getElementById("qa");
+            qa.innerHTML = `
+                <div id="lapis" lang="zh-Hans">
+                    <div class="vocab">中国</div>
+                    <div class="script-variants" hidden></div>
+                </div>
+            `;
+            const lapis = document.getElementById("lapis");
+            eval(`${source}\nrenderExpressionVariantsWhenReady(lapis);`);
+            return {
+                variantText: document.querySelector(".script-variant-text")?.textContent,
+                containerHidden: document.querySelector(".script-variants")?.hidden,
+                bundleEvaluations: globalThis.__openCCBundleEvaluations,
+                converterConstructions: globalThis.__openCCConverterConstructions,
+            };
+        }, variantSource);
+
+        assert.equal(scriptRequests, 1);
+        assert.equal(syncVariant.variantText, "中國");
+        assert.equal(syncVariant.containerHidden, false);
+        assert.equal(syncVariant.bundleEvaluations, 1);
+        assert.equal(syncVariant.converterConstructions, 2);
+    } finally {
+        await browser.close();
+    }
+});
+
+
+test("updates header maxHeight after asynchronous variant rendering", async () => {
+    const browser = await launchBrowser();
+    try {
+        const page = await browser.newPage();
+        await page.route("https://lapis.test/_lapis_opencc.js", async route => {
+            await new Promise(resolve => setTimeout(resolve, 60));
+            await route.fulfill({
+                body: instrumentedOpenCCSource,
+                contentType: "text/javascript; charset=utf-8",
+            });
+        });
+        await setPersistentPageContent(page);
+
+        const backScriptStart = backTemplate.indexOf("<script>");
+        const backScriptEnd = backTemplate.indexOf("</script>", backScriptStart);
+        const backScriptSource = backTemplate.slice(backScriptStart + "<script>".length, backScriptEnd);
+
+        const initialHeight = await page.evaluate(source => {
+            const qa = document.getElementById("qa");
+            const svgDataUrl = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='300'%3E%3C/svg%3E";
+            qa.innerHTML = `
+                <div id="lapis" lang="zh-Hans">
+                    <main>
+                        <div class="def-header">
+                            <div class="dh-vocab">
+                                <div class="vocab">中国</div>
+                                <div class="script-variants" hidden></div>
+                                <div class="info"><div class="reading">zhōng guó</div><div class="audio-buttons"></div></div>
+                            </div>
+                            <div class="dh-image"><div class="image tappable"><img src="${svgDataUrl}"></div></div>
+                        </div>
+                        <div class="sentence">我住在<b>中国</b>。<div class="audio-buttons-alt"></div></div>
+                        <div class="def-info"></div>
+                        <div class="main-def"><div class="definition"></div></div>
+                        <div class="sentence-alt"><div class="audio-buttons-alt"></div></div>
+                        <div class="modal-bg"><div class="img-popup"></div></div>
+                    </main>
+                </div>
+                <div id="audio-button-source" hidden></div>
+            `;
+            const script = document.createElement("script");
+            script.textContent = source;
+            qa.appendChild(script);
+            return Number.parseFloat(document.querySelector(".def-header").style.maxHeight);
+        }, backScriptSource);
+
+        await page.waitForFunction(() => (
+            document.querySelector(".script-variant-text")?.textContent === "中國"
+        ));
+
+        const updated = await page.evaluate(() => ({
+            maxHeight: Number.parseFloat(document.querySelector(".def-header").style.maxHeight),
+            vocabHeight: document.querySelector(".dh-vocab").offsetHeight,
+        }));
+        assert.ok(updated.maxHeight > initialHeight, `Expected maxHeight (${updated.maxHeight}) > initial (${initialHeight})`);
+        assert.equal(updated.maxHeight, updated.vocabHeight);
+    } finally {
+        await browser.close();
+    }
+});
+
+
+test("auto-detects Traditional script on card front, applies Traditional sans font, and honors user toggles", async () => {
+    const browser = await launchBrowser();
+    try {
+        const page = await browser.newPage();
+        await page.route("https://lapis.test/_lapis_opencc.js", async route => {
+            await route.fulfill({
+                body: instrumentedOpenCCSource,
+                contentType: "text/javascript; charset=utf-8",
+            });
+        });
+        await setPersistentPageContent(page);
+
+        // Front card auto-detects Traditional script once OpenCC loads.
+        await page.evaluate(source => {
+            const qa = document.getElementById("qa");
+            qa.innerHTML = '<div id="lapis" lang="zh-Hans"><main><div class="front-vocab">臺灣</div></main></div>';
+            const script = document.createElement("script");
+            script.textContent = source;
+            qa.appendChild(script);
+        }, frontScriptSource);
+
+        await page.waitForFunction(() => document.getElementById("lapis")?.lang === "zh-Hant");
+        const frontFont = await page.evaluate(() => getComputedStyle(document.querySelector(".front-vocab")).fontFamily);
+        assert.match(frontFont, /Noto Serif CJK TC/);
+
+        // Back card with Traditional expression uses Traditional sans-serif for .main-def
+        // and colors cross-script <strong> in sentence.
+        const backScriptStart = backTemplate.indexOf("<script>");
+        const backScriptEnd = backTemplate.indexOf("</script>", backScriptStart);
+        const backScriptSource = backTemplate.slice(backScriptStart + "<script>".length, backScriptEnd);
+
+        const backCheck = await page.evaluate(source => {
+            const qa = document.getElementById("qa");
+            qa.innerHTML = `
+                <div id="lapis" lang="zh-Hans">
+                    <main>
+                        <div class="def-header">
+                            <div class="dh-vocab">
+                                <div class="vocab">臺灣</div>
+                                <div class="script-variants" hidden></div>
+                                <div class="info"><div class="reading">tái wān</div><div class="audio-buttons"></div></div>
+                            </div>
+                        </div>
+                        <div class="sentence">我住在<strong>台湾</strong>。<div class="audio-buttons-alt"></div></div>
+                        <div class="def-info"></div>
+                        <div class="main-def"><div class="definition"><div id="primary">Taiwan</div></div></div>
+                        <div class="sentence-alt"><div class="audio-buttons-alt"></div></div>
+                        <div class="modal-bg"><div class="img-popup"></div></div>
+                    </main>
+                </div>
+                <div id="audio-button-source" hidden></div>
+            `;
+            const script = document.createElement("script");
+            script.textContent = source;
+            qa.appendChild(script);
+            return {
+                lapisLang: document.getElementById("lapis").lang,
+                defFont: getComputedStyle(document.querySelector(".main-def")).fontFamily,
+                sentenceStrongToneClasses: Array.from(
+                    document.querySelectorAll(".sentence strong [class^='tone-']"),
+                    el => el.className,
+                ),
+            };
+        }, backScriptSource);
+
+        assert.equal(backCheck.lapisLang, "zh-Hant");
+        assert.match(backCheck.defFont, /Noto Sans CJK TC/);
+        assert.deepEqual(backCheck.sentenceStrongToneClasses, ["tone-2", "tone-1"]);
+
+        // Verify --tone-coloring: "off" and --script-variants: "off" toggles.
+        await page.addStyleTag({content: ':root { --tone-coloring: "off"; --script-variants: "off"; --default-script: "zh-Hant"; }'});
+        const toggledOff = await page.evaluate(source => {
+            const qa = document.getElementById("qa");
+            qa.innerHTML = `
+                <div id="lapis" lang="zh-Hans">
+                    <main>
+                        <div class="def-header">
+                            <div class="dh-vocab">
+                                <div class="vocab">中国</div>
+                                <div class="script-variants" hidden></div>
+                                <div class="info"><div class="reading">zhōng guó</div><div class="audio-buttons"></div></div>
+                            </div>
+                        </div>
+                        <div class="sentence">我住在<b>中国</b>。<div class="audio-buttons-alt"></div></div>
+                        <div class="def-info"></div>
+                        <div class="main-def"><div class="definition"><div id="primary">China</div></div></div>
+                        <div class="sentence-alt"><div class="audio-buttons-alt"></div></div>
+                        <div class="modal-bg"><div class="img-popup"></div></div>
+                    </main>
+                </div>
+                <div id="audio-button-source" hidden></div>
+            `;
+            const script = document.createElement("script");
+            script.textContent = source;
+            qa.appendChild(script);
+            return {
+                lapisLang: document.getElementById("lapis").lang,
+                variantHidden: document.querySelector(".script-variants").hidden,
+                toneSpans: document.querySelectorAll("[class^='tone-']").length,
+            };
+        }, backScriptSource);
+
+        assert.equal(toggledOff.lapisLang, "zh-Hant");
+        assert.equal(toggledOff.variantHidden, true);
+        assert.equal(toggledOff.toneSpans, 0);
+    } finally {
+        await browser.close();
+    }
+});
+
+
+test("applies selectable Catppuccin themes on front and back cards", async () => {
+    const browser = await launchBrowser();
+    try {
+        const page = await browser.newPage();
+        const backScriptStart = backTemplate.indexOf("<script>");
+        const backScriptEnd = backTemplate.indexOf("</script>", backScriptStart);
+        const backScriptSource = backTemplate.slice(backScriptStart + "<script>".length, backScriptEnd);
+
+        async function inspectTheme(themeValue, nightMode) {
+            await page.setContent(`
+                <style>
+                    ${css}
+                    :root { --theme: "${themeValue}"; }
+                </style>
+                <div class="card${nightMode ? " nightMode" : ""}"><div id="qa"></div></div>
+            `);
+
+            // First render front card to confirm front sets documentElement.dataset.theme.
+            const frontTheme = await page.evaluate(source => {
+                const qa = document.getElementById("qa");
+                qa.innerHTML = '<div id="lapis" lang="zh-Hans"><main><div class="front-vocab">中国</div></main></div>';
+                const script = document.createElement("script");
+                script.textContent = source;
+                qa.appendChild(script);
+                return {
+                    htmlTheme: document.documentElement.dataset.theme,
+                    cardBg: getComputedStyle(document.querySelector(".card")).backgroundColor,
+                };
+            }, frontScriptSource);
+
+            // Then render back card and inspect card bg, elevated bg, fg, and tone-1 color.
+            const backTheme = await page.evaluate(source => {
+                const qa = document.getElementById("qa");
+                qa.innerHTML = `
+                    <div id="lapis" lang="zh-Hans">
+                        <main>
+                            <div class="def-header">
+                                <div class="dh-vocab">
+                                    <div class="vocab">中国</div>
+                                    <div class="script-variants" hidden></div>
+                                    <div class="info"><div class="reading">zhōng guó</div><div class="audio-buttons"></div></div>
+                                </div>
+                            </div>
+                            <div class="sentence">我住在<b>中国</b>。<div class="audio-buttons-alt"></div></div>
+                            <div class="def-info"></div>
+                            <div class="main-def"><div class="definition"><div id="primary">China</div></div></div>
+                            <div class="sentence-alt"><div class="audio-buttons-alt"></div></div>
+                            <div class="modal-bg"><div class="img-popup"></div></div>
+                        </main>
+                    </div>
+                    <div id="audio-button-source" hidden></div>
+                `;
+                globalThis.__lapisChineseState = {openCC: {Converter: () => value => value}};
+                const script = document.createElement("script");
+                script.textContent = source;
+                qa.appendChild(script);
+                return {
+                    htmlTheme: document.documentElement.dataset.theme,
+                    cardBg: getComputedStyle(document.querySelector(".card")).backgroundColor,
+                    elevatedBg: getComputedStyle(document.querySelector(".dh-vocab")).backgroundColor,
+                    tone1: getComputedStyle(document.querySelector(".vocab .tone-1")).color,
+                    defBorder: getComputedStyle(document.querySelector(".main-def")).borderLeftColor,
+                };
+            }, backScriptSource);
+
+            return {frontTheme, backTheme};
+        }
+
+        // Adaptive "catppuccin": Latte in light mode, Mocha in night mode.
+        const autoLight = await inspectTheme("catppuccin", false);
+        assert.equal(autoLight.frontTheme.cardBg, "rgb(239, 241, 245)");
+        assert.equal(autoLight.backTheme.cardBg, "rgb(239, 241, 245)");
+        assert.equal(autoLight.backTheme.elevatedBg, "rgb(230, 233, 239)");
+        assert.equal(autoLight.backTheme.tone1, "rgb(210, 15, 57)");
+        assert.equal(autoLight.backTheme.defBorder, "rgb(114, 135, 253)");
+
+        const autoDark = await inspectTheme("catppuccin", true);
+        assert.equal(autoDark.frontTheme.cardBg, "rgb(30, 30, 46)");
+        assert.equal(autoDark.backTheme.cardBg, "rgb(30, 30, 46)");
+        assert.equal(autoDark.backTheme.elevatedBg, "rgb(24, 24, 37)");
+        assert.equal(autoDark.backTheme.tone1, "rgb(243, 139, 168)");
+        assert.equal(autoDark.backTheme.defBorder, "rgb(180, 190, 254)");
+
+        // Explicit Frappé (with accented spelling) works even in light mode.
+        const frappe = await inspectTheme("catppuccin-frappé", false);
+        assert.equal(frappe.frontTheme.htmlTheme, "catppuccin-frappe");
+        assert.equal(frappe.backTheme.cardBg, "rgb(48, 52, 70)");
+        assert.equal(frappe.backTheme.tone1, "rgb(231, 130, 132)");
+
+        // Explicit Macchiato works in both light and night modes.
+        const macchiato = await inspectTheme("catppuccin-macchiato", false);
+        assert.equal(macchiato.backTheme.cardBg, "rgb(36, 39, 58)");
+        assert.equal(macchiato.backTheme.tone1, "rgb(237, 135, 150)");
+
+        // Explicit Latte works even when Anki nightMode is on.
+        const latteInDark = await inspectTheme("catppuccin-latte", true);
+        assert.equal(latteInDark.backTheme.cardBg, "rgb(239, 241, 245)");
+        assert.equal(latteInDark.backTheme.tone1, "rgb(210, 15, 57)");
     } finally {
         await browser.close();
     }

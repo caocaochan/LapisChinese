@@ -98,11 +98,15 @@ async function renderPersistentCard(page, expression, reading) {
 
 async function launchBrowser() {
     let lastError;
-    for (const options of [
+    const candidates = [
+        ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+            ? [{headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}]
+            : []),
         {headless: true},
         {channel: "chrome", headless: true},
         {channel: "msedge", headless: true},
-    ]) {
+    ];
+    for (const options of candidates) {
         try {
             return await chromium.launch(options);
         } catch (error) {

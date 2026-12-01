@@ -10,44 +10,49 @@
   /* PC Font sizes */
   --pc-main-font-size: 16px;
   --pc-main-def-size: 20px;
-  --pc-vocab-font-size: 85px;
-  --pc-back-vocab-font-size: 60px;
-  --pc-back-variant-font-size: 26px;
-  --pc-sentence-font-size: 52px;
-  --pc-back-sentence-font-size: 35px;
-  --pc-hint-font-size: 38px;
+  --pc-vocab-font-size: 64px;
+  --pc-back-vocab-font-size: 48px;
+  --pc-back-variant-font-size: 22px;
+  --pc-sentence-font-size: 38px;
+  --pc-back-sentence-font-size: 28px;
+  --pc-hint-font-size: 30px;
   --pc-info-font-size: 23px;
 
   /* Mobile font sizes */
   --mobile-main-font-size: 16px;
   --mobile-main-def-size: 16px;
-  --mobile-vocab-font-size: 70px;
-  --mobile-back-vocab-font-size: 32px;
-  --mobile-back-variant-font-size: 18px;
-  --mobile-sentence-font-size: 38px;
-  --mobile-back-sentence-font-size: 24px;
-  --mobile-hint-font-size: 24px;
+  --mobile-vocab-font-size: 52px;
+  --mobile-back-vocab-font-size: 28px;
+  --mobile-back-variant-font-size: 16px;
+  --mobile-sentence-font-size: 28px;
+  --mobile-back-sentence-font-size: 20px;
+  --mobile-hint-font-size: 20px;
   --mobile-info-font-size: 16px;
 
   /* Miscellaneous */
   --font-serif: "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", SimSun, serif;
   --font-serif-hant: "Noto Serif CJK TC", "Source Han Serif TC", "Songti TC", "PMingLiU", "MingLiU", serif;
   --font-sans: "Inter", "SF Pro Display", "Liberation Sans", "Segoe UI", "Noto Sans CJK SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-sans-hant: "Inter", "SF Pro Display", "Liberation Sans", "Segoe UI", "Noto Sans CJK TC", "Source Han Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
   --light-mode-image-brightness: 85%;
   --dark-mode-image-brightness: 80%;
-  --light-mode-tooltip-hover-color: rgb(256, 256, 256, 0.9);
+  --light-mode-tooltip-hover-color: rgba(255, 255, 255, 0.9);
   --dark-mode-tooltip-hover-color: rgba(0, 0, 0, 0.9);
   --def-picture-size: 200px;
   --max-width: 800px;
 
   /* For an overview of these variables
   See docs/user_settings.md */
+  --theme: "default"; /* "default", "catppuccin", "catppuccin-latte", "catppuccin-frappe", "catppuccin-macchiato", "catppuccin-mocha", "catppuccin-frappe-auto", "catppuccin-macchiato-auto" */
   --main-picture-position: "right"; /* "right", "left", "alt" */
   --sentence-position: "above"; /* "above", "below" the definition box*/
   --audio-buttons: "header"; /* "header", "fixed", "alt" */
   --nsfw-blur-contained: "off"; /* "on", "off" */
   --open-misc-info: "off"; /* "on", "off" */
   --glossary-separator: "off"; /* "on" to separate dictionaries in definition box */
+  --tone-coloring: "on"; /* "on", "off" */
+  --script-variants: "on"; /* "on", "off" */
+  --default-script: "auto"; /* "auto", "zh-Hans", "zh-Hant" */
   --jitendex-format: "full"; /* "minimal" or space-separated list of "no-tags", "no-sentence", "no-forms", "no-xref", "no-img" */
 
   --mobile-main-picture-position: "right"; /* "left", "right", "alt" */
@@ -85,49 +90,14 @@
 
   --bg-elevated: rgba(0, 0, 0, 0.12);
   --bg-inset: rgba(255, 255, 255, 0.03);
-  --fg-subtle: rgba(255, 255, 255, 0.3);
+  --fg-subtle: rgba(255, 255, 255, 0.58);
+  --def-border: rgba(255, 255, 255, 0.25);
+  --link-color: #93c5fd;
   --bold: var(--dark-mode-bold, #7d8590);
 
   --image-brightness: var(--dark-mode-image-brightness);
   --tooltip-hover-color: var(--dark-mode-tooltip-hover-color);
 
-  /* Code for 明鏡 第三版 by kiwakiwaa
-    and can be found here https://github.com/kiwakiwaa/vertical-cards?tab=readme-ov-file#my-yomitan-dictionaries */
-  --meikyo-white: #000000;
-  --meikyo-black: #cccccc;
-  --meikyo-blue: #33ccff;
-  --meikyo-red: #ff3333;
-  --meikyo-gray: #bbbbbb;
-  --meikyo-pink: #cc6666;
-  --meikyo-dark-red: #993333;
-  --meikyo-fbox-white: #ffffff;
-  --meikyo-fbox-gray: #cccccc;
-  --meikyo-box-gray: #663333;
-  /* Support for oubunsha kogo */
-  --ozk5-blue: #00aaff;
-  --ozk5-red: #ff6666;
-  --ozk5-light-red: #b24747;
-  --ozk5-gray: #888;
-  --ozk5-hinshi-mark: #cccccc;
-  --ozk5-kakomi-border: #888;
-  --ozk5-metadata-background: #888;
-  --ozk5-example-katsuyou-mark: #aaaaaa;
-  --ozk5-mark-border: #acac04;
-  --ozk5-gogi-panel-header: #331414;
-  --ozk5-ruigo-panel-background: #cccccc;
-  --ozk5-ruigo-panel-border: #777;
-  --ozk5-appendix-title-background: #bf6666;
-  --ozk5-gendai-mark: #cccccc;
-  /* --background-color: #1e1e1e; */
-
-  /* Support for sanseido kogo */
-  --skogo-blue: #00aaff;
-  --skogo-red: #ff6666;
-  --skogo-light-red: #a54447;
-  --skogo-extra-light-red: #481d1e;
-  --skogo-hinshi-mark: #cccccc;
-  --skogo-shubetsu-mark: #cccccc;
-  --skogo-gendai-mark: #cccccc;
 }
 
 .android .nightMode {
@@ -156,47 +126,91 @@
   --bg-elevated: rgba(0, 0, 0, 0.03);
   --bg-inset: rgba(0, 0, 0, 0.06);
   --fg-subtle: rgba(0, 0, 0, 0.6);
+  --def-border: #cccccc;
+  --link-color: #3b82f6;
   --bold: var(--light-mode-bold, #999999);
 
   --image-brightness: var(--light-mode-image-brightness);
   --tooltip-hover-color: var(--light-mode-tooltip-hover-color);
+}
 
-  /* Code for 大辞泉 二版 by kiwakiwaa
-    and can be found here https://github.com/kiwakiwaa/vertical-cards?tab=readme-ov-file#my-yomitan-dictionaries */
-  --daijisen-black: #ffffff;
-  --daijisen-white: #000000;
-  --daijisen-blue: #00aaff;
-  --daijisen-header-djs: #a0484f;
-  --daijisen-header-djsp: #7a7a7a;
-  --daijisen-header-text: #000000;
-  --daijisen-logo-color: #dddddd;
-  --daijisen-background-l3: #c0c0c0;
-  --daijisen-accent-mark: #ff6666;
-  --daijisen-accent-slash: #a0a0a0;
+/* Catppuccin Themes (https://catppuccin.com) */
+html[data-theme="catppuccin-latte"] :is(.card, .card.nightMode, .android .nightMode, .android .nightMode.ankidroid_dark_mode),
+html[data-theme="catppuccin"] :is(.card:not(.nightMode)),
+html[data-theme="catppuccin-frappe-auto"] :is(.card:not(.nightMode)),
+html[data-theme="catppuccin-macchiato-auto"] :is(.card:not(.nightMode)) {
+  --bg-color: #eff1f5;
+  --fg-color: #4c4f69;
+  --bg-elevated: #e6e9ef;
+  --bg-inset: #dce0e8;
+  --fg-subtle: #5c5f77;
+  --def-border: #7287fd;
+  --link-color: #1e66f5;
+  --bold: #1e66f5;
+  --image-brightness: var(--light-mode-image-brightness);
+  --tooltip-hover-color: rgba(220, 224, 232, 0.96);
+  --tone-1: #d20f39;
+  --tone-2: #40a02b;
+  --tone-3: #1e66f5;
+  --tone-4: #8839ef;
+  --tone-5: #6c6f85;
+}
 
-  --ozk5-blue: #4a8ade;
-  --ozk5-red: #c00000;
-  --ozk5-light-red: #d96666;
-  --ozk5-gray: #888;
-  --ozk5-hinshi-mark: #444;
-  --ozk5-kakomi-border: #999;
-  --ozk5-metadata-background: #999;
-  --ozk5-example-katsuyou-mark: #666;
-  --ozk5-mark-border: #660;
-  --ozk5-gogi-panel-header: #f9e6e6;
-  --ozk5-ruigo-panel-background: #444;
-  --ozk5-ruigo-panel-border: #aaa;
-  --ozk5-appendix-title-background: #633;
-  --ozk5-gendai-mark: #888;
-  /* --background-color: #f5f5f5; */
+html[data-theme="catppuccin-frappe"] :is(.card, .card.nightMode, .android .nightMode, .android .nightMode.ankidroid_dark_mode),
+html[data-theme="catppuccin-frappe-auto"] :is(.card.nightMode, .android .nightMode, .android .nightMode.ankidroid_dark_mode) {
+  --bg-color: #303446;
+  --fg-color: #c6d0f5;
+  --bg-elevated: #292c3c;
+  --bg-inset: #414559;
+  --fg-subtle: #a5adce;
+  --def-border: #babbf1;
+  --link-color: #8caaee;
+  --bold: #e5c890;
+  --image-brightness: var(--dark-mode-image-brightness);
+  --tooltip-hover-color: rgba(35, 38, 52, 0.96);
+  --tone-1: #e78284;
+  --tone-2: #a6d189;
+  --tone-3: #8caaee;
+  --tone-4: #ca9ee6;
+  --tone-5: #a5adce;
+}
 
-  --skogo-blue: #4a8ade;
-  --skogo-red: #c00000;
-  --skogo-light-red: #dfa6a8;
-  --skogo-extra-light-red: #ffeeee;
-  --skogo-hinshi-mark: #444;
-  --skogo-shubetsu-mark: #707070;
-  --skogo-gendai-mark: #888;
+html[data-theme="catppuccin-macchiato"] :is(.card, .card.nightMode, .android .nightMode, .android .nightMode.ankidroid_dark_mode),
+html[data-theme="catppuccin-macchiato-auto"] :is(.card.nightMode, .android .nightMode, .android .nightMode.ankidroid_dark_mode) {
+  --bg-color: #24273a;
+  --fg-color: #cad3f5;
+  --bg-elevated: #1e2030;
+  --bg-inset: #363a4f;
+  --fg-subtle: #a5adcb;
+  --def-border: #b7bdf8;
+  --link-color: #8aadf4;
+  --bold: #eed49f;
+  --image-brightness: var(--dark-mode-image-brightness);
+  --tooltip-hover-color: rgba(24, 25, 38, 0.96);
+  --tone-1: #ed8796;
+  --tone-2: #a6da95;
+  --tone-3: #8aadf4;
+  --tone-4: #c6a0f6;
+  --tone-5: #a5adcb;
+}
+
+html[data-theme="catppuccin-mocha"] :is(.card, .card.nightMode, .android .nightMode, .android .nightMode.ankidroid_dark_mode),
+html[data-theme="catppuccin"] :is(.card.nightMode, .android .nightMode, .android .nightMode.ankidroid_dark_mode) {
+  --bg-color: #1e1e2e;
+  --fg-color: #cdd6f4;
+  --bg-elevated: #181825;
+  --bg-inset: #313244;
+  --fg-subtle: #a6adc8;
+  --def-border: #b4befe;
+  --link-color: #89b4fa;
+  --bold: #f9e2af;
+  --image-brightness: var(--dark-mode-image-brightness);
+  --tooltip-hover-color: rgba(17, 17, 27, 0.96);
+  --tone-1: #f38ba8;
+  --tone-2: #a6e3a1;
+  --tone-3: #89b4fa;
+  --tone-4: #cba6f7;
+  --tone-5: #a6adc8;
 }
 
 html {
@@ -227,6 +241,7 @@ html.mobile {
 }
 
 #lapis {
+  --ui-font-sans: var(--font-sans);
   display: flex;
   align-items: stretch;
   flex-direction: column;
@@ -238,11 +253,13 @@ html.mobile {
 
 #lapis[lang="zh-Hant"],
 .script-variant[lang="zh-Hant"] {
+  --ui-font-sans: var(--font-sans-hant);
   font-family: var(--font-serif-hant);
 }
 
 #lapis[lang="zh-Hans"],
 .script-variant[lang="zh-Hans"] {
+  --ui-font-sans: var(--font-sans);
   font-family: var(--font-serif);
 }
 
@@ -293,7 +310,8 @@ html.mobile {
   line-height: 1.5;
 }
 
-#hint {
+#hint,
+.hint {
   font-size: var(--hint-font-size);
   margin-top: -5px;
   line-height: 1.5;
@@ -303,11 +321,20 @@ html.mobile {
   user-select: none;
 }
 
-#click .front-vocab {
+#click[data-interactive="true"] {
+  cursor: pointer;
+}
+
+#click[data-interactive="true"] .front-vocab {
   display: inline-block;
   line-height: 1.2;
   margin-bottom: 20px;
   border-bottom: 2px dotted var(--fg-subtle);
+}
+
+#audio:not([data-masked="true"]) b,
+#audio:not([data-masked="true"]) strong {
+  visibility: hidden;
 }
 
 /* ----- Back elements ----- */
@@ -339,7 +366,7 @@ html.mobile {
 .script-variant-label {
   border: 1px solid currentColor;
   border-radius: 0.2em;
-  font-family: var(--font-sans);
+  font-family: var(--ui-font-sans);
   font-size: 0.55em;
   font-weight: 600;
   line-height: 1;
@@ -348,11 +375,7 @@ html.mobile {
 }
 
 a {
-  color: #3b82f6 !important;
-}
-
-.nightMode a {
-  color: #93c5fd !important;
+  color: var(--link-color, #3b82f6) !important;
 }
 
 /* Header */
@@ -365,7 +388,7 @@ header {
 }
 
 .top-container {
-  font-family: var(--font-sans);
+  font-family: var(--ui-font-sans);
   max-width: calc(var(--max-width) + 20px);
   margin: 0px auto;
   width: calc(100% - 20px);
@@ -385,8 +408,10 @@ header {
   right: 0;
   background-color: var(--tooltip-hover-color);
   color: var(--fg-color);
+  border: 1px solid var(--bg-inset);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
   padding: 10px;
-  border-radius: 5px;
+  border-radius: 6px;
   z-index: 1000;
   width: 200px;
 }
@@ -398,8 +423,14 @@ header {
   padding: 0;
 }
 
-.freq-dropdown:hover .freq-list-container {
+.freq-dropdown.open .freq-list-container {
   display: block;
+}
+
+@media (hover: hover) {
+  .freq-dropdown:hover .freq-list-container {
+    display: block;
+  }
 }
 
 main {
@@ -409,7 +440,7 @@ main {
 
 /* Info (audio, reading) */
 .info {
-  font-family: var(--font-sans);
+  font-family: var(--ui-font-sans);
   font-size: var(--info-font-size, 0.9rem);
   color: var(--fg-color);
 }
@@ -426,8 +457,9 @@ main {
 
 .mobile .audio-buttons {
   position: fixed;
-  bottom: 0;
-  left: 0;
+  bottom: env(safe-area-inset-bottom, 0px);
+  left: env(safe-area-inset-left, 0px);
+  padding: 6px;
   z-index: 1000;
 }
 
@@ -443,11 +475,11 @@ main {
 /* Definition container */
 .main-def {
   background-color: var(--bg-elevated);
-  font-family: var(--font-sans);
+  font-family: var(--ui-font-sans);
   font-size: var(--main-def-size);
   line-height: 1.75em;
   text-align: left;
-  border-left: 5px solid #ccc;
+  border-left: 5px solid var(--def-border);
   padding: 0.5em 10px;
   margin: 5px auto 10px auto;
   overflow: hidden;
@@ -460,7 +492,7 @@ main {
 
 /* Definition info display */
 .def-info {
-  font-family: var(--font-sans);
+  font-family: var(--ui-font-sans);
   color: var(--fg-subtle);
   font-size: 0.9rem;
   text-align: right;
@@ -504,7 +536,7 @@ main {
 }
 
 /* Hide edges when not needed */
-.edge:has(~ .definition > :last-child:first-child) {
+.main-def.single-def .edge {
   display: none;
 }
 
@@ -568,6 +600,7 @@ main {
   cursor: pointer;
   opacity: 0;
   visibility: hidden;
+  pointer-events: none;
   transition:
     opacity 0.3s ease,
     visibility 0.3s ease;
@@ -576,6 +609,7 @@ main {
 .modal-bg.active {
   opacity: 1;
   visibility: visible;
+  pointer-events: auto;
 }
 
 .img-popup-container {
@@ -606,12 +640,11 @@ main {
   transition: transform 0.3s ease;
 }
 
-/* Hide NFSW Images -- make sure you use the tag `NSFW` EXACTLY */
+/* Hide NSFW Images -- make sure you use the tag `NSFW` EXACTLY */
 .NSFW img,
 .nsfw img,
 .Nsfw img {
   filter: blur(30px);
-  transition: filter 0.2s;
 
   &:hover {
     filter: blur(0px);
@@ -649,13 +682,12 @@ footer {
 }
 
 .tags {
-  font-family: var(--font-sans);
+  font-family: var(--ui-font-sans);
   background-color: var(--bg-elevated);
   color: var(--fg-color);
   display: inline-grid;
   place-items: center;
   padding: 1px 5px;
-  cursor: pointer;
   border-radius: 5px;
   font-size: 0.9rem;
   margin: auto 3px;
@@ -713,7 +745,7 @@ footer {
 
 /* Misc. info */
 .misc-info {
-  font-family: var(--font-sans);
+  font-family: var(--ui-font-sans);
   background-color: var(--bg-elevated);
   border-radius: 8px;
   padding: 10px;
@@ -727,19 +759,21 @@ footer {
 /* ----- Misc ----- */
 
 /* Bold */
-b {
+b,
+strong {
   color: var(--bold);
   font-weight: 600;
 }
 
-.mobile b {
+.mobile b,
+.mobile strong {
   font-weight: 400;
 }
 
 /* Hide scrollbar */
 .card {
   -ms-overflow-style: none;
-  scrollbar-width: 0;
+  scrollbar-width: none;
 
   &::-webkit-scrollbar {
     display: none;
@@ -748,7 +782,7 @@ b {
 
 /* Dropdown */
 details {
-  font-family: var(--font-sans);
+  font-family: var(--ui-font-sans);
   margin: 5px 0px;
 }
 
@@ -781,21 +815,20 @@ summary {
 
 /* Format Definitions */
 ul[data-sc-content="glossary"],
-[data-sc-content="forms"] ul,
-[data-dictionary^="JMdict"] ul:not([data-sc-content]) {
+[data-sc-content="forms"] ul {
+  display: inline;
+  list-style: none;
+  padding-left: 0 !important;
+
+  & > li:not(:first-child)::before {
+    white-space: pre-wrap;
+    content: " | ";
     display: inline;
-    list-style: none;
-    padding-left: 0!important;
+  }
 
-    &>li:not(:first-child)::before {
-        white-space: pre-wrap;
-        content: " | ";
-        display: inline;
-    }
-
-    & > li {
-        display: inline;
-    }
+  & > li {
+    display: inline;
+  }
 }
 
 [data-sc-content="glossary"] ~ ul,
@@ -808,21 +841,9 @@ ul[data-sc-content="glossary"],
   display: none;
 }
 
-/* reduce indentations of Jitendex for mobile */
-.mobile li[data-dictionary^="Jitendex"] ul,
-.mobile li[data-dictionary^="Jitendex"] ol,
-.mobile li[data-details^="Jitendex"] ul,
-.mobile li[data-details^="Jitendex"] ol {
-  padding-left: 0.3em;
-}
-
 /* Turn off italics */
 .definition i {
   font-style: normal;
-}
-
-li[data-dictionary^="JMdict"] i {
-  font-style: italic;
 }
 
 .definition a span {
@@ -830,127 +851,12 @@ li[data-dictionary^="JMdict"] i {
 }
 
 .definition .hidden {
-  display: none;
+  display: none !important;
 }
 
-/* Prevent wrapping in the middle of a Jitendex tags */
+/* Prevent wrapping in the middle of structured dictionary tags */
 span[data-sc-code] {
   white-space: nowrap;
-}
-
-/* backwards compatibility code for JPMN definitions */
-li[data-details="JMdict (English)"] .dict-group__glossary > ul,
-li[data-details="JMdict (English)"]
-  .dict-group__glossary
-  ul[data-sc-content="glossary"],
-li[data-details="JMdict"] .dict-group__glossary > ul,
-li[data-details="JMdict"] .dict-group__glossary ul[data-sc-content="glossary"],
-li[data-details="JMdict Extra"] .dict-group__glossary > ul,
-li[data-details="JMdict Extra"]
-  .dict-group__glossary
-  ul[data-sc-content="glossary"] {
-  display: inline;
-  padding-left: 0em;
-}
-
-li[data-details="JMdict (English)"] .dict-group__glossary > ul > li,
-li[data-details="JMdict (English)"]
-  .dict-group__glossary
-  ul[data-sc-content="glossary"]
-  > li,
-li[data-details="JMdict"] .dict-group__glossary > ul > li,
-li[data-details="JMdict"]
-  .dict-group__glossary
-  ul[data-sc-content="glossary"]
-  > li,
-li[data-details="JMdict Extra"] .dict-group__glossary > ul > li,
-li[data-details="JMdict Extra"]
-  .dict-group__glossary
-  ul[data-sc-content="glossary"]
-  > li {
-  display: inline;
-  padding-right: 0em;
-  margin-right: 0em;
-}
-
-li[data-details="JMdict (English)"] .dict-group__glossary > ul > li::after,
-li[data-details="JMdict (English)"]
-  .dict-group__glossary
-  ul[data-sc-content="glossary"]
-  > li::after,
-li[data-details="JMdict"] .dict-group__glossary > ul > li::after,
-li[data-details="JMdict"]
-  .dict-group__glossary
-  ul[data-sc-content="glossary"]
-  > li::after,
-li[data-details="JMdict Extra"] .dict-group__glossary > ul > li::after,
-li[data-details="JMdict Extra"]
-  .dict-group__glossary
-  ul[data-sc-content="glossary"]
-  > li::after {
-  content: " | ";
-  white-space: pre-wrap;
-}
-
-li[data-details="JMdict (English)"]
-  .dict-group__glossary
-  > ul
-  > li:last-of-type:after,
-li[data-details="JMdict (English)"]
-  .dict-group__glossary
-  ul[data-sc-content="glossary"]
-  > li:last-of-type:after,
-li[data-details="JMdict"] .dict-group__glossary > ul > li:last-of-type:after,
-li[data-details="JMdict"]
-  .dict-group__glossary
-  ul[data-sc-content="glossary"]
-  > li:last-of-type:after,
-li[data-details="JMdict Extra"]
-  .dict-group__glossary
-  > ul
-  > li:last-of-type:after,
-li[data-details="JMdict Extra"]
-  .dict-group__glossary
-  ul[data-sc-content="glossary"]
-  > li:last-of-type:after {
-  display: none;
-}
-
-/*
- * customization for specific dictionaries
- */
-/* Makes JMdict italic */
-ol li[data-details="JMdict (English)"] .dict-group__tag-list,
-ol li[data-details="JMdict"] .dict-group__tag-list,
-ol li[data-details="JMdict Extra"] .dict-group__tag-list {
-  font-style: italic;
-}
-
-/* removes the dictionary entry for jmdict */
-ol
-  li[data-details="JMdict (English)"]
-  .dict-group__tag-list
-  .dict-group__tag--dict,
-ol li[data-details="JMdict"] .dict-group__tag-list .dict-group__tag--dict,
-ol
-  li[data-details="JMdict Extra"]
-  .dict-group__tag-list
-  .dict-group__tag--dict {
-  display: none;
-}
-
-/* Makes Nico/Pixiv italic */
-ol li[data-details="Nico/Pixiv"] .dict-group__tag-list {
-  font-style: italic;
-}
-
-/* Removes the extra text for the collapsed 新和英 display */
-ol
-  li[data-details="新和英"]
-  details.glossary-text__details
-  .glossary-text__summary
-  .dict-group__glossary--first-line {
-  display: none;
 }
 
 /*
@@ -975,59 +881,11 @@ ol
   padding-inline-start: 1.3em;
 }
 
-/* Removes list numbering when only one list element  */
+/* Removes list numbering when only one list element */
 .definition ol:has(> li[data-dictionary]:only-of-type),
 .definition ol:has(> li[data-details]:only-of-type) {
   list-style-type: none;
   padding-inline-start: 0;
-}
-
-/* Better formatting meikyo 3rd edition */
-li[data-dictionary="明鏡国語辞典 第三版"] span {
-  width: 25em !important;
-  vertical-align: bottom !important;
-}
-
-li[data-dictionary="明鏡国語辞典 第三版"]
-  div:has(> span[data-sc-class="品格"]) {
-  margin-bottom: 5px !important;
-}
-
-li[data-dictionary="明鏡国語辞典 第三版"] [data-sc-body] {
-  font-size: var(--main-def-size) !important;
-}
-
-/* Formatting for sanseido kogo dict */
-li[data-dictionary="三省堂 全訳読解古語辞典"] span[data-sc-body] {
-  line-height: 1.4em;
-}
-[data-dictionary="三省堂 全訳読解古語辞典"] span[data-sc-rectr][data-sc-fill] {
-  color: #f5f5f5 !important;
-}
-.nightMode
-  [data-dictionary="三省堂 全訳読解古語辞典"]
-  span[data-sc-rectr][data-sc-fill] {
-  color: #1e1e1e !important;
-}
-
-/* Formatting for oubunsha kogo dict */
-li[data-dictionary="旺文社 全訳古語辞典"] [data-sc-audio_play_button],
-li[data-dictionary="旺文社 全訳古語辞典"] [data-sc-audio_stop_button] {
-  display: none !important;
-}
-li[data-dictionary="旺文社 全訳古語辞典"] div[data-sc用例囲み-g],
-li[data-dictionary="旺文社 全訳古語辞典"] div[data-sc和歌俳句囲み-g],
-li[data-dictionary="旺文社 全訳古語辞典"] div[data-sc冒頭文囲み-g],
-li[data-dictionary="旺文社 全訳古語辞典"] div[data-sc小倉囲み-g] {
-  margin-top: 0 !important;
-}
-[data-dictionary="旺文社 全訳古語辞典"] span[data-sc-rectr][data-sc-fill] {
-  color: #f5f5f5 !important;
-}
-.nightMode
-  [data-dictionary="旺文社 全訳古語辞典"]
-  span[data-sc-rectr][data-sc-fill] {
-  color: #1e1e1e !important;
 }
 
 /* Default Layouts */
@@ -1060,10 +918,15 @@ html.mobile .sentence, html:not(.mobile) .sentence-alt,
 }
 
 /* Audio Buttons Settings */
+#lapis[data-audio-buttons="fixed"] {
+  padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px));
+}
+
 #lapis[data-audio-buttons="fixed"] .audio-buttons {
   position: fixed;
-  bottom: 0;
-  left: 0;
+  bottom: env(safe-area-inset-bottom, 0px);
+  left: env(safe-area-inset-left, 0px);
+  padding: 6px;
   z-index: 1000;
 }
 

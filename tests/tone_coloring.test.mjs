@@ -205,3 +205,31 @@ test("rejects malformed, ambiguous, mixed, and unsupported Zhuyin readings", () 
     assert.equal(parseReading("ㄇㄚˊ ㄇㄚˊ", 1), null);
     assert.equal(parseReading("ㄓㄨㄢ", 2), null); // ㄓ + ㄨㄢ or ㄓㄨ + ㄢ.
 });
+
+test("segments long branching compact Pinyin without exponential backtracking", () => {
+    const start = performance.now();
+    assert.deepEqual(
+        plain(segmentCompactPinyin("zhōngguórénmíngònghéguówàijiāobù", 10)),
+        ["zhōng", "guó", "rén", "mín", "gòng", "hé", "guó", "wài", "jiāo", "bù"],
+    );
+    // Repeated -n/-ng syllables with an unmatchable trailing syllable count
+    // would blow up exponentially without memoization.
+    const unmatchable = "pángēn".repeat(8);
+    assert.equal(segmentCompactPinyin(unmatchable, 17), null);
+    const elapsedMs = performance.now() - start;
+    assert.ok(elapsedMs < 200, `Expected fast memoized segmentation, took ${elapsedMs.toFixed(1)}ms`);
+});
+
+test("supports middle-dot separators in Pinyin and Zhuyin readings", () => {
+    const pinyin = parseReading("hā lì · bō tè", 4);
+    assert.ok(pinyin);
+    assert.deepEqual(Array.from(pinyin, s => s.tone), [1, 4, 1, 4]);
+    assert.deepEqual(Array.from(pinyin, s => s.text), ["hā", "lì", "bō", "tè"]);
+    assert.deepEqual(plain(toneSequenceForExpression("哈利·波特", "hā lì · bō tè")), [1, 4, 1, 4]);
+
+    const zhuyin = parseReading("ㄏㄚ ㄌㄧˋ ‧ ㄅㄛ ㄊㄜˋ", 4);
+    assert.ok(zhuyin);
+    assert.deepEqual(Array.from(zhuyin, s => s.tone), [1, 4, 1, 4]);
+    assert.deepEqual(Array.from(zhuyin, s => s.text), ["ㄏㄚ", "ㄌㄧˋ", "ㄅㄛ", "ㄊㄜˋ"]);
+    assert.deepEqual(plain(toneSequenceForExpression("哈利‧波特", "ㄏㄚ ㄌㄧˋ ‧ ㄅㄛ ㄊㄜˋ")), [1, 4, 1, 4]);
+});

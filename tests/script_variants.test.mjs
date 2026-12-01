@@ -6,7 +6,7 @@ import vm from "node:vm";
 
 
 const require = createRequire(import.meta.url);
-const OpenCC = require("../vendor/opencc-js-1.4.1/_lapis_opencc.js");
+const OpenCC = require("../vendor/opencc-js-1.4.2/_lapis_opencc.js");
 const backTemplate = readFileSync(new URL("../src/back.html", import.meta.url), "utf8");
 const startMarker = "// <script-variants>";
 const endMarker = "// </script-variants>";
@@ -58,4 +58,16 @@ test("normalizes mixed-script input into labeled simplified and traditional form
 
 test("fails closed when the converter is unavailable", () => {
     assert.equal(expressionVariantDisplay("中国", {}), null);
+});
+
+test("supports opencc-js 1.4.2 conversion updates and compatibility ideographs", () => {
+    assert.equal(expressionVariantDisplay("黄粱美梦").variants[0].text, "黃粱美夢");
+    assert.equal(expressionVariantDisplay("干干净净").variants[0].text, "乾乾淨淨");
+    assert.deepEqual(plain(expressionVariantDisplay("乾坤")), {
+        primaryLanguage: "zh-Hans",
+        variants: [],
+    });
+    assert.equal(expressionVariantDisplay("雇员").variants[0].text, "僱員");
+    // CJK Compatibility Ideograph U+F900 (豈 -> 豈 -> 岂)
+    assert.equal(expressionVariantDisplay("\uF900有此理").variants[0].text, "岂有此理");
 });
