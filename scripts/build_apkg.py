@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import re
 from pathlib import Path
 
 import genanki
@@ -90,9 +91,19 @@ def validate_opencc_bundle() -> None:
         )
 
 
-def build_package(output_file: Path) -> None:
+def build_package(output_file: Path, *, release: str | None = None, commit: str | None = None) -> None:
     front, back, css = read_sources()
     validate_opencc_bundle()
+    if release is None and commit is None:
+        fingerprint = hashlib.sha256("\0".join((front, back, css)).encode()).hexdigest()[:12]
+        version = f"local build (templates {fingerprint})"
+    else:
+        if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", release or "") or not re.fullmatch(
+            r"[0-9a-f]{40}", commit or ""
+        ):
+            raise ValueError("Release builds require a vX.Y.Z tag and full Git commit SHA")
+        version = f"{release} ({commit[:12]})"
+    header = f"<!-- Lapis Chinese {version} -->\n"
 
     model = genanki.Model(
         MODEL_ID,
@@ -101,8 +112,8 @@ def build_package(output_file: Path) -> None:
         templates=[
             {
                 "name": TEMPLATE_NAME,
-                "qfmt": front,
-                "afmt": back,
+                "qfmt": header + front,
+                "afmt": header + back,
             }
         ],
         css=css,
@@ -124,6 +135,8 @@ def build_package(output_file: Path) -> None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Build the Lapis Chinese APKG")
+    parser.add_argument("--release", help="Release tag, e.g. v1.0.0")
+    parser.add_argument("--commit", help="Full commit SHA for the release")
     parser.add_argument(
         "output_file",
         nargs="?",
@@ -134,4 +147,5 @@ def parse_args() -> argparse.Namespace:
 
 
 if __name__ == "__main__":
-    build_package(parse_args().output_file.resolve())
+    args = parse_args()
+    build_package(args.output_file.resolve(), release=args.release, commit=args.commit)

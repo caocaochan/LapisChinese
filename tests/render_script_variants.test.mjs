@@ -376,6 +376,59 @@ test("preloads and warms OpenCC on the front so the back renders variants synchr
 });
 
 
+test("a new front joins an in-flight OpenCC request and detects its own script", async () => {
+    const browser = await launchBrowser();
+    try {
+        const page = await browser.newPage();
+        await setPersistentPageContent(page);
+        await page.evaluate(source => {
+            globalThis.__lapisChineseState = {
+                openCCPromise: new Promise(resolve => { globalThis.finishLoading = resolve; }),
+            };
+            const qa = document.getElementById("qa");
+            qa.innerHTML = '<div id="lapis" lang="zh-Hans"><div class="front-vocab">臺灣</div></div>';
+            const script = document.createElement("script");
+            script.textContent = source;
+            qa.appendChild(script);
+            globalThis.finishLoading({Converter: ({to}) => () => to === "tw" ? "臺灣" : "台湾"});
+        }, frontScriptSource);
+        await page.waitForFunction(() => document.getElementById("lapis").lang === "zh-Hant", null, {timeout: 3000});
+    } finally {
+        await browser.close();
+    }
+});
+
+test("a cold back colors the other script with variant rows hidden and language forced", async () => {
+    const browser = await launchBrowser();
+    try {
+        const page = await browser.newPage();
+        await page.route("https://lapis.test/_lapis_opencc.js", route => route.fulfill({
+            body: openCCSource, contentType: "text/javascript; charset=utf-8",
+        }));
+        await setPersistentPageContent(page);
+        await page.addStyleTag({content: ':root { --script-variants: "off"; --default-script: "zh-Hans"; }'});
+        await page.evaluate(source => {
+            const qa = document.getElementById("qa");
+            qa.innerHTML = `<div id="lapis">
+                <div class="vocab">一会儿</div><div class="script-variants" hidden></div>
+                <div class="reading">yī huì r5</div><div class="sentence"><strong>一會兒</strong></div>
+            </div>`;
+            const script = document.createElement("script");
+            script.textContent = source;
+            qa.appendChild(script);
+        }, backTemplate.split("<script>")[1].split("</script>")[0]);
+        await page.waitForSelector(".sentence .tone-5", {timeout: 5000});
+        assert.equal(await page.locator(".script-variants").isHidden(), true);
+        assert.equal(await page.locator("#lapis").getAttribute("lang"), "zh-Hans");
+        for (const selector of [".vocab", ".reading", ".sentence strong"]) {
+            assert.deepEqual(await page.locator(selector + " span").evaluateAll(nodes => nodes.map(n => n.className)),
+                ["tone-1", "tone-4", "tone-5"]);
+        }
+    } finally {
+        await browser.close();
+    }
+});
+
 test("updates header maxHeight after asynchronous variant rendering", async () => {
     const browser = await launchBrowser();
     try {

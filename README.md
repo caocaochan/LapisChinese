@@ -61,6 +61,10 @@ Every commit pushed to `main` runs the complete test suite and publishes a uniqu
 GitHub patch release with this APKG attached. Releases increment from `v1.0.0`
 as `v1.0.1`, `v1.0.2`, and so on.
 
+To identify a packaged note type, open **Cards…** in Anki and check the first
+line of either template. Release builds include the tag and short commit SHA.
+Local builds show a fingerprint of the front, back, and styling at build time.
+
 ## Tests
 
 Parser tests use Node's built-in test runner. The browser-rendering tests use the
@@ -89,8 +93,9 @@ Tone coloring automatically recognizes Pinyin or Mandarin Zhuyin in
 `ExpressionReading`. It colors the vocabulary heading, pronunciation syllables
 (including tone marks or numbers), and matching bold vocabulary in the sentence.
 The smaller Simplified/Traditional variant rows keep their subdued styling.
-Spaced and uniquely segmentable compact readings are supported. An unmarked
-Zhuyin syllable is first tone; a neutral tone uses `˙` before the syllable, or after
+Spaced and uniquely segmentable compact readings are supported. Erhua spellings
+such as `yī huì r`, `yī huì r5`, and `yīhuìr` use the neutral color for 儿 or 兒.
+An unmarked Zhuyin syllable is first tone. A neutral tone uses `˙` before the syllable, or after
 it when attachment is unambiguous. Use spaces if a dot could belong to either
 neighboring syllable, such as `ㄇㄚ ˙ㄇㄚ` for 媽媽. Invalid, ambiguous, mixed-script,
 or mismatched readings remain uncolored. Numeric Zhuyin tone notation and

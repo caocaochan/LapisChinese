@@ -12,6 +12,8 @@ from pathlib import Path
 
 import genanki
 
+from scripts.build_apkg import build_package
+
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD_SCRIPT = ROOT / "scripts" / "build_apkg.py"
@@ -95,18 +97,33 @@ class PackageTest(unittest.TestCase):
 
     def test_packaged_templates_match_source(self) -> None:
         model = self.models["1248989840"]
-        self.assertEqual(
-            (ROOT / "src" / "front.html").read_text(encoding="utf-8"),
-            model["tmpls"][0]["qfmt"],
-        )
-        self.assertEqual(
-            (ROOT / "src" / "back.html").read_text(encoding="utf-8"),
-            model["tmpls"][0]["afmt"],
-        )
+        template = model["tmpls"][0]
+        header = template["qfmt"].splitlines()[0]
+        self.assertRegex(header, r"^<!-- Lapis Chinese local build \(templates [0-9a-f]{12}\) -->$")
+        for key, name in [("qfmt", "front.html"), ("afmt", "back.html")]:
+            source = (ROOT / "src" / name).read_text(encoding="utf-8")
+            self.assertEqual(template[key], header + "\n" + source)
         self.assertEqual(
             (ROOT / "src" / "styling.css").read_text(encoding="utf-8"),
             model["css"],
         )
+
+    def test_release_identification_on_both_sides(self) -> None:
+        path = Path(self.temp_dir.name) / "release.apkg"
+        sha = "0123456789abcdef" * 2 + "01234567"
+        with self.assertRaises(ValueError):
+            build_package(path, release="invalid", commit=sha)
+        build_package(path, release="v1.2.3", commit=sha)
+        with zipfile.ZipFile(path) as package:
+            database = package.extract("collection.anki2", path.parent / "release")
+        connection = sqlite3.connect(database)
+        try:
+            models = json.loads(connection.execute("SELECT models FROM col").fetchone()[0])
+        finally:
+            connection.close()
+        template = models["1248989840"]["tmpls"][0]
+        for key in ("qfmt", "afmt"):
+            self.assertEqual(template[key].splitlines()[0], "<!-- Lapis Chinese v1.2.3 (0123456789ab) -->")
 
     def test_opencc_bundle_is_packaged_as_media(self) -> None:
         with zipfile.ZipFile(self.apkg) as package:

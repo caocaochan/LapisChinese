@@ -212,6 +212,52 @@ test("keeps Click-card content literal and replaces the persistent key listener"
 });
 
 
+test("keeps distinct definitions and confines the lightbox to the current card", async () => {
+    const browser = await launchBrowser();
+    try {
+        const page = await browser.newPage();
+        await page.setContent('<div id="qa"></div>');
+        const showBack = (primary, glossary) => page.evaluate(({source, primary, glossary}) => {
+            const qa = document.getElementById("qa");
+            globalThis.__lapisChineseState ??= {openCC: {Converter: () => value => value}};
+            qa.innerHTML = `<div id="lapis">
+                <div class="def-info"></div><div class="main-def"><div class="definition">
+                    <div id="selection">  <br></div>
+                    <div id="primary" data-display-name="Primary">${primary}</div>
+                    <div id="glossaries" data-display-name="Glossary">${glossary}</div>
+                </div></div>
+                <div class="modal-bg"><div class="img-popup"></div></div>
+            </div>`;
+            const script = document.createElement("script");
+            script.textContent = source;
+            qa.appendChild(script);
+            return Array.from(document.querySelectorAll(".definition > div"), node => node.id);
+        }, {source: backSource, primary, glossary});
+
+        const dict = (name, text) => `<div><ol><li data-dictionary="${name}">${text}</li></ol></div>`;
+        const first = dict("A", "first");
+        for (const other of [dict("B", "second"), dict("A", "different sense")]) {
+            assert.deepEqual(await showBack(first, other), ["primary", "glossaries"]);
+            await page.keyboard.press("ArrowRight");
+            assert.equal(await page.locator(".def-info").textContent(), "Glossary 2/2");
+        }
+        assert.deepEqual(await showBack(first, first), ["primary"]);
+        assert.deepEqual(await showBack("<div><i>A</i>one</div>", "<div><i>A</i>two</div>"),
+            ["primary", "glossaries"]);
+        const image = '<a href="example"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="></a>';
+        for (let i = 0; i < 2; i++) {
+            assert.deepEqual(await showBack(image, ""), ["primary"]);
+            await page.locator("#primary img").evaluate(image => image.click());
+            await page.waitForSelector(".modal-bg.active img", {state: "attached", timeout: 2000});
+            assert.equal(await page.locator("#qa #primary img").count(), 1);
+            await renderPlainFront(page, "下一张");
+            assert.equal(await page.evaluate(() => globalThis.__lapisChineseState.definitionKeyHandler), null);
+        }
+    } finally {
+        await browser.close();
+    }
+});
+
 test("relocates single-copy fields, hides duplicate dicts without style tags, and prevents lightbox close races", async () => {
     const browser = await launchBrowser();
     try {

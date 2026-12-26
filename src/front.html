@@ -54,6 +54,10 @@
     const state = globalThis.__lapisChineseState
       || (globalThis.__lapisChineseState = {});
 
+    if (state.definitionKeyHandler) {
+      document.removeEventListener("keydown", state.definitionKeyHandler);
+      state.definitionKeyHandler = null;
+    }
     if (state.clickKeyHandler) {
       document.removeEventListener("keydown", state.clickKeyHandler);
       state.clickKeyHandler = null;
@@ -131,6 +135,7 @@
     const rootStyles = getComputedStyle(document.documentElement);
     const readOption = (name) => rootStyles
       .getPropertyValue(name)
+      .trim()
       .replace(/^['"]|['"]$/g, "")
       .trim()
       .toLowerCase();
@@ -204,7 +209,10 @@
         : (validOpenCC(globalThis.OpenCC) ? (state.openCC = globalThis.OpenCC) : null);
       if (existingOpenCC) {
         warmOpenCCConverters(existingOpenCC);
-      } else if (!state.openCCPromise && !/^about:/i.test(document.baseURI || "")) {
+      } else if (state.openCCPromise) {
+        // Navigation may have replaced the front that started the download.
+        state.openCCPromise.then(warmOpenCCConverters, () => {});
+      } else if (!/^about:/i.test(document.baseURI || "")) {
         const script = document.createElement("script");
         script.src = "_lapis_opencc.js";
         script.async = true;

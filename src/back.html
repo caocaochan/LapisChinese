@@ -415,7 +415,7 @@
         return parsed.map(value => value.tone ?? 5);
     }
 
-    function segmentCompactPinyin(reading, expectedSyllableCount) {
+    function segmentPinyinEntries(reading, expectedSyllableCount, han = null) {
         if (!Number.isInteger(expectedSyllableCount) || expectedSyllableCount < 1) return null;
 
         const chunks = splitPinyinChunks(reading);
@@ -425,7 +425,7 @@
         const charactersByChunk = chunks.map(chunk => Array.from(chunk.normalize("NFC")));
         const preserveChunk = chunks.map(chunk => {
             const parsed = parsePinyinSyllable(chunk);
-            return Boolean(parsed && isValidPinyinBase(parsed.base));
+            return Boolean(parsed && VALID_PINYIN_BASES.has(parsed.base));
         });
         const remainingCharsFromChunk = new Array(charactersByChunk.length + 1).fill(0);
         for (let i = charactersByChunk.length - 1; i >= 0; i -= 1) {
@@ -445,15 +445,16 @@
         }
 
         const memo = new Map();
+        const isEr = index => han?.[index] === "儿" || han?.[index] === "兒";
 
-        function walk(chunkIndex, characterIndex, syllablesRemaining) {
+        function walk(chunkIndex, characterIndex, syllablesRemaining, canSuffix = false) {
             if (chunkIndex === charactersByChunk.length) {
                 return syllablesRemaining === 0 ? [[]] : [];
             }
 
             const characters = charactersByChunk[chunkIndex];
             if (characterIndex === characters.length) {
-                return walk(chunkIndex + 1, 0, syllablesRemaining);
+                return walk(chunkIndex + 1, 0, syllablesRemaining, canSuffix);
             }
 
             const nonemptyChunksRemaining = charactersByChunk.length - chunkIndex;
@@ -464,10 +465,11 @@
                 return [];
             }
 
-            const key = `${chunkIndex}:${characterIndex}:${syllablesRemaining}`;
+            const key = `${chunkIndex}:${characterIndex}:${syllablesRemaining}:${canSuffix}`;
             if (memo.has(key)) return memo.get(key);
 
             const solutions = [];
+            const hanIndex = expectedSyllableCount - syllablesRemaining;
             const preserveExplicitSyllable = characterIndex === 0 && preserveChunk[chunkIndex];
             const startEnd = preserveExplicitSyllable ? characters.length : characterIndex + 1;
             const maxEnd = preserveExplicitSyllable
@@ -479,16 +481,24 @@
                 if (!entry) continue;
                 const {candidate, parsed} = entry;
                 // Within a joined Pinyin chunk, non-initial syllables beginning
-                // with a, o, or e require an explicit separator. Chunk starts
-                // already represent whitespace, apostrophes, or hyphens.
-                if (characterIndex > 0 && /^[aoe]/u.test(parsed.base)) continue;
-                // An -r suffix is valid only when the whole reading is already
-                // one syllable. Treating it as a compact boundary could turn
-                // huār into the incorrect two-syllable split hu + ār.
-                if (!VALID_PINYIN_BASES.has(parsed.base)) continue;
+                // with a, o, or e require a separator or a preceding tone digit.
+                if (characterIndex > 0 && /^[aoe]/u.test(parsed.base)
+                    && !/[0-5]/u.test(characters[characterIndex - 1])) continue;
 
-                for (const tail of walk(chunkIndex, end, syllablesRemaining - 1)) {
-                    solutions.push([candidate, ...tail]);
+                const suffix = canSuffix && isEr(hanIndex) && /^[rR][05]?$/u.test(candidate);
+                // In huar1 the digit belongs to hua. Keep the written syllable
+                // intact while accounting for both 花 and 儿 in the alignment.
+                const fused = isEr(hanIndex + 1) && /[rR][1-4]$/u.test(candidate)
+                    && parsed.base !== "er" && isValidPinyinBase(parsed.base);
+                if (!suffix && !fused && !VALID_PINYIN_BASES.has(parsed.base)) continue;
+
+                const remaining = syllablesRemaining - (fused ? 2 : 1);
+                // Never split the letters of er. A tone digit (e2r) or separator
+                // (é r) makes the suffix boundary explicit.
+                const joinsEr = parsed.base === "e" && end < characters.length && !/[0-5]$/u.test(candidate);
+                const nextCanSuffix = !suffix && !fused && !joinsEr;
+                for (const tail of walk(chunkIndex, end, remaining, nextCanSuffix)) {
+                    solutions.push([{candidate, parsed, fused}, ...tail]);
                     if (solutions.length === 2) {
                         memo.set(key, solutions);
                         return solutions;
@@ -502,6 +512,10 @@
 
         const solutions = walk(0, 0, expectedSyllableCount);
         return solutions.length === 1 ? solutions[0] : null;
+    }
+
+    function segmentCompactPinyin(reading, expectedSyllableCount) {
+        return segmentPinyinEntries(reading, expectedSyllableCount)?.map(entry => entry.candidate) ?? null;
     }
 
     // Ranges use UTF-16 offsets into the untouched field text, like DOM text nodes.
@@ -530,7 +544,7 @@
         return result;
     }
 
-    function parsePinyinReading(reading, expectedSyllableCount = null) {
+    function parsePinyinReading(reading, expectedSyllableCount = null, han = null) {
         const directSyllables = splitPinyinSyllables(reading);
         const directTones = tonesForSyllables(directSyllables);
         if (directTones && (
@@ -540,8 +554,15 @@
         }
 
         if (expectedSyllableCount === null) return null;
-        const syllables = segmentCompactPinyin(reading, expectedSyllableCount);
-        return readingSyllableRanges(reading, syllables, tonesForSyllables(syllables));
+        const entries = segmentPinyinEntries(reading, expectedSyllableCount, han);
+        if (!entries?.some(entry => entry.parsed.explicit)) return null;
+        const ranges = readingSyllableRanges(reading,
+            entries.map(entry => entry.candidate), entries.map(entry => entry.parsed.tone ?? 5));
+        if (!ranges) return null;
+        entries.forEach((entry, i) => {
+            if (entry.fused) ranges[i].fused = true;
+        });
+        return ranges;
     }
 
     function parsePinyinTones(reading, expectedSyllableCount = null) {
@@ -623,11 +644,11 @@
         return solutions.length === 1 ? solutions[0] : null;
     }
 
-    function parseReading(reading, expectedSyllableCount) {
+    function parseReading(reading, expectedSyllableCount, han = null) {
         if (!Number.isInteger(expectedSyllableCount) || expectedSyllableCount < 1) return null;
         return /\p{Script=Bopomofo}/u.test(reading)
             ? parseZhuyinReading(reading, expectedSyllableCount)
-            : parsePinyinReading(reading, expectedSyllableCount);
+            : parsePinyinReading(reading, expectedSyllableCount, han);
     }
 
     function isHanCharacter(character) {
@@ -638,17 +659,22 @@
         return Array.from(value).filter(isHanCharacter);
     }
 
-    function toneSequenceForExpression(expression, reading) {
-        const expressionHanCharacters = hanCharacters(expression);
-        if (expressionHanCharacters.length === 0) return null;
-
-        const tones = parseReading(reading, expressionHanCharacters.length)?.map(syllable => syllable.tone);
-        if (!tones || expressionHanCharacters.length !== tones.length) return null;
-        return tones;
+    function expressionReading(expression, reading) {
+        const han = hanCharacters(expression);
+        if (!han.length) return null;
+        const syllables = parseReading(reading, han.length, han);
+        if (!syllables) return null;
+        const tones = syllables.flatMap(syllable => syllable.fused ? [syllable.tone, 5] : [syllable.tone]);
+        return tones.length === han.length ? {syllables, tones} : null;
     }
 
-    function hanText(value) {
-        return hanCharacters(value).join("");
+    function toneSequenceForExpression(expression, reading) {
+        return expressionReading(expression, reading)?.tones ?? null;
+    }
+
+    function expressionKey(value) {
+        // Ignore punctuation, but keep B站 distinct from A站 and 第1个 from 第2个.
+        return value.replace(/[^\p{Letter}\p{Number}\p{Script=Han}]/gu, "");
     }
 
     function applyToneSequence(element, tones) {
@@ -690,16 +716,24 @@
         return true;
     }
 
-    function applyReadingToneColors(element, syllables) {
-        if (element.dataset.toneColored === "true") return false;
-        const showText = document.defaultView?.NodeFilter?.SHOW_TEXT ?? 4;
-        const walker = document.createTreeWalker(element, showText);
+    function readingContent(element) {
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
         const textNodes = [];
-        while (walker.nextNode()) textNodes.push(walker.currentNode);
+        let text = "";
+        while (walker.nextNode()) {
+            const node = walker.currentNode;
+            if (node.nodeName === "BR") text += "\n";
+            if (node.nodeType !== 3) continue;
+            textNodes.push({textNode: node, offset: text.length});
+            text += node.nodeValue;
+        }
+        return {text, textNodes};
+    }
 
-        let offset = 0;
+    function applyReadingToneColors(element, syllables, textNodes) {
+        if (element.dataset.toneColored === "true") return false;
         let syllableIndex = 0;
-        for (const textNode of textNodes) {
+        for (const {textNode, offset} of textNodes) {
             const text = textNode.nodeValue;
             const nodeEnd = offset + text.length;
             const fragment = document.createDocumentFragment();
@@ -721,7 +755,6 @@
                 position = end;
             }
             textNode.parentNode.replaceChild(fragment, textNode);
-            offset = nodeEnd;
         }
         element.dataset.toneColored = "true";
         return true;
@@ -732,36 +765,34 @@
         const reading = document.querySelector(".reading");
         if (!vocab || !reading) return false;
 
-        const expressionHan = hanText(vocab.textContent);
-        const syllables = parseReading(reading.textContent, hanCharacters(vocab.textContent).length);
-        if (!syllables) return false;
-        const tones = syllables.map(syllable => syllable.tone);
+        const content = readingContent(reading);
+        const parsed = expressionReading(vocab.textContent, content.text);
+        if (!parsed) return false;
+        const {syllables, tones} = parsed;
 
-        const targetHanForms = new Set([expressionHan]);
-        for (const variant of document.querySelectorAll(".script-variant-text")) {
-            const variantHan = hanText(variant.textContent);
-            if (variantHan.length === tones.length) targetHanForms.add(variantHan);
-        }
-        if (typeof expressionVariantDisplay === "function" && typeof availableOpenCC === "function") {
+        const targets = new Set([expressionKey(vocab.textContent)]);
+        const variants = document.querySelectorAll(".script-variant-text");
+        for (const variant of variants) targets.add(expressionKey(variant.textContent));
+        if (!variants.length && typeof expressionVariantDisplay === "function" && typeof availableOpenCC === "function") {
             const openCC = availableOpenCC();
             const display = openCC ? expressionVariantDisplay(vocab.textContent, openCC) : null;
             for (const variant of display?.variants ?? []) {
-                const variantHan = hanText(variant.text);
-                if (variantHan.length === tones.length) targetHanForms.add(variantHan);
+                targets.add(expressionKey(variant.text));
             }
         }
 
         let applied = applyToneSequence(vocab, tones);
-        applied = applyReadingToneColors(reading, syllables) || applied;
+        applied = applyReadingToneColors(reading, syllables, content.textNodes) || applied;
         for (const target of document.querySelectorAll(".sentence b, .sentence strong, .sentence-alt b, .sentence-alt strong")) {
-            if (!targetHanForms.has(hanText(target.textContent))) continue;
+            if (target.closest('[data-tone-colored="true"]')) continue;
+            if (!targets.has(expressionKey(target.textContent))) continue;
             applied = applyToneSequence(target, tones) || applied;
         }
         return applied;
     }
     // </tone-coloring>
 
-    // Seperate Tags by space, and show them in their own boxes
+    // Separate tags by space and show them in their own boxes.
     function splitTags() {
         const tagsContainer = document.querySelector(".tags-container");
         if (!tagsContainer) return;
@@ -779,66 +810,25 @@
         tagsContainer.replaceChildren(content);
     }
 
-    // Returns the dictionary content, without the dictionary name.
-    function getDictionaryContent(dictionarySelector) {
-        const dictionary = document.querySelector(dictionarySelector);
-        if (!dictionary) return null;
-        const contentInSpan = dictionary.querySelector(":scope > span");
-        if (contentInSpan) return contentInSpan;
-
-        const hasDictName = dictionary.querySelector(":scope > i");
-        if (!hasDictName) return dictionary;
-
-        const dictionaryCopy = dictionary.cloneNode(true);
-        const dictName = dictionaryCopy.querySelector(":scope > i");
-        dictName.remove();
-        return dictionaryCopy;
-    }
-
-    function isPrimaryEqualToGloss() {
-        const isJPMNConverted = document.querySelector(".definition li[data-details]");
-        if (isJPMNConverted) return false;
-        // single dict formatting
-        const isSingleDict = !document.querySelector("#glossaries > div > ol");
-        if (isSingleDict) {
-            const primaryDictName = document.querySelector("#primary > div > i");
-            const glossariesDictName = document.querySelector("#glossaries > div > i");
-            // Compare dicts names if present
-            if (primaryDictName && glossariesDictName) {
-                return primaryDictName.textContent === glossariesDictName.textContent;
-            }
-            // Compare content otherwise
-            const primaryDict = getDictionaryContent("#primary > div");
-            const glossariesDict = getDictionaryContent("#glossaries > div");
-            if (!primaryDict || !glossariesDict) return false;
-            if (primaryDict.textContent.trim() !== glossariesDict.textContent.trim()) return false;
-            return primaryDict.innerHTML.trim() === glossariesDict.innerHTML.trim();
-        }
-
-        // multiple dicts
-        const primaryDicts = document.querySelectorAll("#primary li[data-dictionary]");
-        const glossariesDicts = document.querySelectorAll("#glossaries li[data-dictionary]");
-        return primaryDicts.length === glossariesDicts.length;
-    }
-
-    // Removes Unnecessary definitions
     function cleanUpDefinitions() {
-        const selection = document.getElementById("selection");
-        let primary = document.getElementById("primary");
-        let glossaries = document.getElementById("glossaries");
-        if (selection && selection.textContent === "") {
-            selection.remove();
+        const primary = document.getElementById("primary");
+        const glossaries = document.getElementById("glossaries");
+        if (primary && glossaries && !document.querySelector(".definition li[data-details]")) {
+            // Equal entry counts or dictionary names do not imply equal definitions.
+            if (primary.innerHTML.trim() === glossaries.innerHTML.trim()) {
+                glossaries.remove();
+            } else {
+                const entries = new Set(Array.from(primary.querySelectorAll("li[data-dictionary]"),
+                    entry => entry.outerHTML));
+                for (const entry of glossaries.querySelectorAll("li[data-dictionary]")) {
+                    if (entries.has(entry.outerHTML)) entry.remove();
+                }
+            }
         }
-        if (primary && primary.textContent === "") {
-            primary.remove();
-            primary = null;
-        }
-        if (glossaries && glossaries.textContent === "") {
-            glossaries.remove();
-            glossaries = null;
-        }
-        else if (primary && glossaries && isPrimaryEqualToGloss()) {
-            glossaries.remove();
+        for (const field of document.querySelectorAll(".main-def > .definition > div")) {
+            if (!field.textContent.trim() && !field.querySelector("img, svg, audio, video, iframe, .replay-button")) {
+                field.remove();
+            }
         }
     }
 
@@ -884,23 +874,21 @@
         // Show the first definition and ensure the index display, if relevant, is visible on initial load
         updateDefDisplay();
 
-        // Since <head> doesn't change through review sessions
-        // Adding and checking for this class ensure each card doesn't add its own listener
-        if (document.head.classList.contains("has-listener")) return;
-        document.addEventListener("keydown", (e) => {
-            if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+        if (document.querySelectorAll(".main-def > .definition > div").length <= 1) return;
+        const state = lapisChineseState();
+        state.definitionKeyHandler = (event) => {
+            if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
             if (document.querySelector(".modal-bg.active")) return;
-            if (e.key === "ArrowLeft") changeIndex(-1);
-            else if (e.key === "ArrowRight") changeIndex(1);
-        });
-
-        document.head.classList.add("has-listener");
+            if (event.key === "ArrowLeft") changeIndex(-1);
+            else if (event.key === "ArrowRight") changeIndex(1);
+        };
+        document.addEventListener("keydown", state.definitionKeyHandler);
     }
 
     // Image lightbox with fade transition similar to JPMN
     function clickImages() {
         const modalBg = document.querySelector(".modal-bg");
-        const imgPopup = document.querySelector(".img-popup");
+        const imgPopup = modalBg?.querySelector(".img-popup");
         if (!modalBg || !imgPopup) return;
 
         let images = Array.from(document.querySelectorAll(".image img, .image-alt img, .def-image img"));
@@ -930,7 +918,6 @@
             if (closeTimer !== null) clearTimeout(closeTimer);
             closeTimer = setTimeout(() => {
                 closeTimer = null;
-                document.body.classList.remove("img-popup");
                 imgPopup.replaceChildren();
             }, 300);
         };
@@ -962,7 +949,6 @@
 
                 imgPopupContainer.appendChild(imgPopupImg);
                 imgPopup.replaceChildren(imgPopupContainer);
-                document.body.classList.add("img-popup");
 
                 requestAnimationFrame(() => {
                     modalBg.classList.add("active");
@@ -1064,33 +1050,6 @@
         state.dhResizeObserver.observe(dhVocab);
     }
 
-    // Removes dictionaries already shown in MainDefinition from the Glossary field
-    function hideCorrectDefinition() {
-        const glossaries = document.getElementById("glossaries");
-        if (!glossaries) return;
-
-        const primaryDictNames = new Set(
-            Array.from(
-                document.querySelectorAll("#primary li[data-dictionary]"),
-                dict => dict.dataset.dictionary,
-            ),
-        );
-        if (primaryDictNames.size === 0) return;
-
-        let removedAny = false;
-        for (const dict of glossaries.querySelectorAll("li[data-dictionary]")) {
-            if (primaryDictNames.has(dict.dataset.dictionary)) {
-                dict.remove();
-                removedAny = true;
-            }
-        }
-
-        if (removedAny && glossaries.querySelectorAll("li[data-dictionary]").length === 0 && glossaries.textContent.trim() === "") {
-            glossaries.remove();
-            updateDefDisplay();
-        }
-    }
-
     // Fixes list numbering when using multiple primary dicts
     function movePrimaryDicts() {
         const primaryDicts = document.querySelectorAll("#primary li[data-dictionary]");
@@ -1121,7 +1080,7 @@
         const settings = {};
         for (const opt of options) {
             const key = opt.slice(2);
-            let value = styles.getPropertyValue(opt).replace(/^['"]|['"]$/g, "").trim().toLowerCase();
+            let value = styles.getPropertyValue(opt).trim().replace(/^['"]|['"]$/g, "").trim().toLowerCase();
             if (key === "theme") {
                 value = (value || "default").normalize("NFD").replace(/\p{Mark}/gu, "");
                 document.documentElement.dataset.theme = value;
@@ -1172,6 +1131,10 @@
     // Initialize all functions!!!
     function initialize() {
         const state = lapisChineseState();
+        if (state.definitionKeyHandler) {
+            document.removeEventListener("keydown", state.definitionKeyHandler);
+            state.definitionKeyHandler = null;
+        }
         if (state.clickKeyHandler) {
             document.removeEventListener("keydown", state.clickKeyHandler);
             state.clickKeyHandler = null;
@@ -1199,7 +1162,11 @@
 
         addAudioButtons(settings);
         splitTags();
-        if (showVariants || !forcedLanguage) {
+        // Even with variant rows hidden, a sentence may use the other script.
+        const matchVariants = enableToneColoring && lapis?.querySelector(
+            ":is(.sentence, .sentence-alt) :is(b, strong)"
+        );
+        if (showVariants || !forcedLanguage || matchVariants) {
             renderExpressionVariantsWhenReady(
                 lapis,
                 (rendered) => {
@@ -1211,7 +1178,6 @@
         }
         if (enableToneColoring) applyToneColors();
         setUpDefToggle();
-        hideCorrectDefinition();
         movePrimaryDicts();
         formatFrequencyList();
         clickImages();

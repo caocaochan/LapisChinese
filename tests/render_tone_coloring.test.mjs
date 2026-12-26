@@ -152,6 +152,27 @@ test("renders compact-diacritic header and matching sentence tones in light and 
 });
 
 
+test("keeps digits and letters distinct and matches supplementary Han variants", async () => {
+    const browser = await launchBrowser();
+    try {
+        const page = await browser.newPage();
+        for (const [expression, reading, other, variant] of [
+            ["第1个", "dì ge", "第2个", "第1個"],
+            ["B站", "zhàn", "A站", "B站"],
+            ["𠮷国", "jí guó", "𠮷人", "𠮷國"],
+        ]) {
+            await page.setContent(`<div class="vocab">${expression}</div><div class="reading">${reading}</div>
+                <div class="script-variant-text">${variant}</div>
+                <div class="sentence"><b>${other}</b><strong>${variant}！</strong></div>`);
+            await page.evaluate(source => eval(`${source}\napplyToneColors();`), toneSource);
+            assert.equal(await page.locator("b span").count(), 0);
+            assert.equal(await page.locator("strong span").count(), reading.split(" ").length);
+        }
+    } finally {
+        await browser.close();
+    }
+});
+
 test("renders compact Pinyin resolved by the apostrophe boundary rule", async () => {
     const browser = await launchBrowser();
     try {
@@ -225,6 +246,36 @@ test("colors pronunciation text across markup without changing characters, separ
     try {
         const page = await browser.newPage();
         const cases = [
+            {
+                expression: "一会儿",
+                html: "yī huì r",
+                tones: [1, 4, 5],
+                spans: [["yī", 1], ["huì", 4], ["r", 5]],
+            },
+            {
+                expression: "一會兒",
+                html: "yi1hui4<em>r</em>5",
+                tones: [1, 4, 5],
+                spans: [["yi1", 1], ["hui4", 4], ["r", 5], ["5", 5]],
+            },
+            {
+                expression: "花儿",
+                html: "hua\u0304r",
+                tones: [1, 5],
+                spans: [["hua\u0304", 1], ["r", 5]],
+            },
+            {
+                expression: "花儿",
+                html: "huar1",
+                tones: [1, 5],
+                spans: [["huar1", 1]],
+            },
+            {
+                expression: "西安",
+                html: "xī<br><em>ān</em>",
+                tones: [1, 1],
+                spans: [["xī", 1], ["ān", 1]],
+            },
             {
                 expression: "水母亞門",
                 html: "ㄕㄨㄟˇㄇㄨˇㄧㄚˋㄇㄣˊ",
@@ -317,7 +368,7 @@ test("colors pronunciation text across markup without changing characters, separ
                         <div class="vocab"><em>${fixture.expression}</em>！</div>
                         <div class="reading">${fixture.html}</div>
                         <div class="sentence"><b>${fixture.expression}</b><b class="unrelated">其他</b></div>
-                        <div class="sentence-alt"><b>${fixture.expression}</b></div>
+                        <div class="sentence-alt"><b><strong>${fixture.expression}</strong></b></div>
                     </div></div>`);
                 const result = await page.evaluate(source => {
                     const reading = document.querySelector(".reading");

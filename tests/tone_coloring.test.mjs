@@ -136,11 +136,40 @@ test("maps only Han characters and ignores punctuation or Latin content", () => 
     assert.deepEqual(plain(toneSequenceForExpression("𠮷野家", "jí yě jiā")), [2, 3, 1]);
 });
 
+test("aligns erhua only with a following 儿 or 兒, preserving ordinary er and r initials", () => {
+    for (const reading of ["yī huì r", "yī huì r5", "yi1 hui4 r0", "yi1hui4r5",
+        "yī huìr", "yīhuìr", "yīhuì r", "YĪ HUÌ R", "yi1huir4", "yi1hui4r"]) {
+        for (const expression of ["一会儿", "一會兒！"]) {
+            assert.deepEqual(plain(toneSequenceForExpression(expression, reading)), [1, 4, 5], reading);
+        }
+    }
+    assert.deepEqual(plain(toneSequenceForExpression("花儿", "huār")), [1, 5]);
+    assert.deepEqual(plain(toneSequenceForExpression("好玩儿的", "hǎowánrde")), [3, 2, 5, 5]);
+    assert.deepEqual(plain(toneSequenceForExpression("玩儿玩儿", "wan2rwan2r")), [2, 5, 2, 5]);
+    assert.deepEqual(plain(toneSequenceForExpression("花人", "huārén")), [1, 2]);
+    assert.deepEqual(plain(toneSequenceForExpression("女兒", "nǚ ér")), [3, 2]);
+    assert.deepEqual(plain(toneSequenceForExpression("儿童", "értóng")), [2, 2]);
+    assert.deepEqual(plain(toneSequenceForExpression("儿子", "er2zi5")), [2, 5]);
+    assert.deepEqual(plain(toneSequenceForExpression("鹅儿", "e2r")), [2, 5]);
+    assert.equal(toneSequenceForExpression("鹅儿", "ér"), null);
+    for (const [expression, reading] of [["花儿", "huā r1"], ["儿", "r5"], ["中国", "zhōng r"],
+        ["花儿", "huā r3"], ["花儿", "huār3"], ["花儿儿", "huā r r"], ["花儿", "hua r"],
+        ["花儿", "huā ŕ"], ["花人", "huār"], ["一会儿", "yī huì"], ["花儿", "huār/huā"]]) {
+        assert.equal(toneSequenceForExpression(expression, reading), null, reading);
+    }
+    assert.equal(parsePinyinTones("r5"), null);
+    assert.equal(segmentCompactPinyin("huār", 2), null);
+});
+
+test("tone numbers also separate vowels when another chunk needs segmentation", () => {
+    assert.deepEqual(plain(toneSequenceForExpression("西安人民", "xi1an1rénmín")), [1, 1, 2, 2]);
+    assert.equal(toneSequenceForExpression("西安人民", "xīānrénmín"), null);
+});
+
 test("fails closed for ambiguous or unsafe input", () => {
     assert.equal(parsePinyinTones("zhong guo"), null);
     assert.equal(parsePinyinTones("cháng / zhǎng"), null);
     assert.equal(parsePinyinTones("mā2"), null);
-    assert.equal(toneSequenceForExpression("花儿", "huār"), null);
     assert.equal(toneSequenceForExpression("中国人", "zhōng guó"), null);
     assert.equal(toneSequenceForExpression("hello", "he2 llo5"), null);
 });
