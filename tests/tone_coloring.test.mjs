@@ -152,7 +152,12 @@ test("aligns erhua only with a following 儿 or 兒, preserving ordinary er and 
     assert.deepEqual(plain(toneSequenceForExpression("儿子", "er2zi5")), [2, 5]);
     assert.deepEqual(plain(toneSequenceForExpression("鹅儿", "e2r")), [2, 5]);
     assert.equal(toneSequenceForExpression("鹅儿", "ér"), null);
-    for (const [expression, reading] of [["花儿", "huā r1"], ["儿", "r5"], ["中国", "zhōng r"],
+    assert.deepEqual(plain(toneSequenceForExpression("儿", "r")), [5]);
+    assert.deepEqual(plain(toneSequenceForExpression("兒", " R5 ")), [5]);
+    assert.deepEqual(plain(toneSequenceForExpression("儿", "r0")), [5]);
+    assert.deepEqual(plain(toneSequenceForExpression("儿", "ér")), [2]);
+    for (const [expression, reading] of [["花儿", "huā r1"], ["人", "r5"], ["中国", "zhōng r"],
+        ["儿", "r2"], ["儿子", "r zi3"],
         ["花儿", "huā r3"], ["花儿", "huār3"], ["花儿儿", "huā r r"], ["花儿", "hua r"],
         ["花儿", "huā ŕ"], ["花人", "huār"], ["一会儿", "yī huì"], ["花儿", "huār/huā"]]) {
         assert.equal(toneSequenceForExpression(expression, reading), null, reading);

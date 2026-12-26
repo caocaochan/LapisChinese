@@ -545,6 +545,11 @@
     }
 
     function parsePinyinReading(reading, expectedSyllableCount = null, han = null) {
+        // A flashcard may teach just the suffix itself (儿 / 兒), without a host.
+        if (han?.length === 1 && (han[0] === "儿" || han[0] === "兒")
+            && /^[rR][05]?$/u.test(reading.trim())) {
+            return readingSyllableRanges(reading, [reading.trim()], [5]);
+        }
         const directSyllables = splitPinyinSyllables(reading);
         const directTones = tonesForSyllables(directSyllables);
         if (directTones && (

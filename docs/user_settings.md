@@ -103,7 +103,8 @@ preserved in the displayed reading. Colors follow the written tone marks
 Combining marks must stay attached to the preceding letter, not begin a syllable.
 
 For erhua, a suffix `r`, `r5`, or `r0` aligned with 儿 or 兒 uses the neutral
-color. For example, `yī huì r`, `yīhuìr`, and `yi1hui4r5` all color 一会儿
+color, including on cards teaching just the suffix 儿 or 兒. For example,
+`yī huì r`, `yīhuìr`, and `yi1hui4r5` all color 一会儿
 as 1, 4, 5. In `huar1` the final digit marks the entire written syllable,
 so the reading takes tone 1 while 花儿 receives colors 1 and 5. Independent
 `ér` retains its written tone, as in `nǚ ér` for 女兒.

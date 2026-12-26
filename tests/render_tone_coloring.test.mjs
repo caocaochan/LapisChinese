@@ -247,6 +247,12 @@ test("colors pronunciation text across markup without changing characters, separ
         const page = await browser.newPage();
         const cases = [
             {
+                expression: "儿",
+                html: " <em>r</em> ",
+                tones: [5],
+                spans: [["r", 5]],
+            },
+            {
                 expression: "一会儿",
                 html: "yī huì r",
                 tones: [1, 4, 5],
